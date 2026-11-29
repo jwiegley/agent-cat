@@ -1,10 +1,12 @@
 pkgs: final: prev:
 {
   # Use the upstream Name Constraints update and its compatible TLS family.
-  crypton = prev.crypton_1_1_2;
-  crypto-token = prev.crypto-token_0_2_0;
-  hpke = prev.hpke_0_1_0;
-  tls-session-manager = prev.tls-session-manager_0_1_0;
+  # Older package sets expose these releases under versioned names. Newer
+  # sets carry the compatible releases as defaults and omit those aliases.
+  crypton = prev.crypton_1_1_2 or prev.crypton;
+  crypto-token = prev.crypto-token_0_2_0 or prev.crypto-token;
+  hpke = prev.hpke_0_1_0 or prev.hpke;
+  tls-session-manager = prev.tls-session-manager_0_1_0 or prev.tls-session-manager;
   crypton-x509 = final.callHackageDirect {
     pkg = "crypton-x509";
     ver = "1.9.1";
@@ -16,10 +18,10 @@ pkgs: final: prev:
     ver = "1.9.1";
     sha256 = "sha256-YKufVgXC8qz80tScE3vENVrwJD1MgZYRNnjqirscrLA=";
   } {}) ./crypton-x509-validation-san.patch;
-  crypton-x509-store = prev.crypton-x509-store_1_9_0;
-  crypton-x509-system = prev.crypton-x509-system_1_9_0;
-  crypton-connection = prev.crypton-connection_0_4_6;
-  http-client-tls = prev.http-client-tls_0_4_0;
+  crypton-x509-store = prev.crypton-x509-store_1_9_0 or prev.crypton-x509-store;
+  crypton-x509-system = prev.crypton-x509-system_1_9_0 or prev.crypton-x509-system;
+  crypton-connection = prev.crypton-connection_0_4_6 or prev.crypton-connection;
+  http-client-tls = prev.http-client-tls_0_4_0 or prev.http-client-tls;
   tls = final.callHackageDirect {
     pkg = "tls";
     ver = "2.3.0";
