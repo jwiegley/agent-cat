@@ -1,0 +1,115 @@
+// Host-configured one-shot Pi runtime for the agent-cat ACP adapter.
+// This module performs no model request until the returned function is called.
+import { createRequire } from 'node:module';
+import { dirname, isAbsolute, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { realpath } from 'node:fs/promises';
+import { boundedCouncilConsultation, MAX_TOKENS, TEMPERATURE } from './council-model.mjs';
+
+const PI_PACKAGE = '/nix/store/48d9p4g4f2im3v7gpbxppgxdmynxwr2c-pi-1.7.0/lib/node_modules/@earendil-works/pi-coding-agent';
+const CLAUDE_PROVIDER = '/nix/store/39vn27k3xisj62xn57f8vqzy2qmfc5lr-pi-claude-code-0.1.0/share/pi-packages/pi-claude-code/src/provider.ts';
+const PROVIDER = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:+/-]*$/;
+const APIS = new Set(['openai-codex-responses', 'google-generative-ai', 'openai-completions', 'claude-code-stream-json']);
+
+export function containsCommand(value, isCommand) {
+  if (typeof value === 'string') return isCommand(value);
+  if (Array.isArray(value)) return value.some(item => containsCommand(item, isCommand));
+  if (value && typeof value === 'object') return Object.values(value).some(item => containsCommand(item, isCommand));
+  return false;
+}
+
+export function parseCouncilTarget(text) {
+  const value = JSON.parse(text);
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).sort().join(',') !== 'api,id,provider' ||
+      typeof value.provider !== 'string' || value.provider.length > 192 || !PROVIDER.test(value.provider) ||
+      typeof value.id !== 'string' || value.id.length > 192 || !MODEL.test(value.id) ||
+      typeof value.api !== 'string' || !APIS.has(value.api)) throw new Error('Invalid host council target.');
+  return Object.freeze({ provider: value.provider, id: value.id, api: value.api });
+}
+
+export async function createReadOnlyCouncilRuntime(codingAgent, piPackage, providers) {
+  if (!Array.isArray(providers) || !providers.length || providers.some(p => typeof p !== 'string' || !PROVIDER.test(p))) {
+    throw new Error('Invalid council provider list.');
+  }
+  if (!isAbsolute(piPackage ?? '') || await realpath(piPackage) !== PI_PACKAGE) throw new Error('Pinned Pi package required.');
+  const agentDir = codingAgent.getAgentDir();
+  if (!isAbsolute(agentDir)) throw new Error('Pi agent directory required.');
+  const { ReadOnlyAuthStorage } = await import(pathToFileURL(join(piPackage, 'dist/core/auth-storage.js')).href);
+  const { isCommandConfigValue } = await import(pathToFileURL(join(piPackage, 'dist/core/resolve-config-value.js')).href);
+  class CouncilAuthStorage extends ReadOnlyAuthStorage {
+    async read(provider, options) {
+      const credential = await super.read(provider, options);
+      if (credential?.type === 'api_key' && typeof credential.key === 'string' && isCommandConfigValue(credential.key)) {
+        throw new Error('Command credentials are not allowed in a council stage.');
+      }
+      return credential;
+    }
+  }
+  const runtime = await codingAgent.ModelRuntime.create({
+    modelsPath: join(agentDir, 'models.json'), credentials: new CouncilAuthStorage(join(agentDir, 'auth.json')),
+    allowModelNetwork: false, refreshOnCreate: false,
+  });
+  // The pinned runtime exposes its parsed model config. Refuse command-valued
+  // settings before availability checks or provider initialization can run them.
+  if (!runtime.config || typeof runtime.config.getProvider !== 'function' || typeof runtime.config.getAccount !== 'function') {
+    throw new Error('Pi model configuration unavailable.');
+  }
+  for (const provider of new Set(providers)) {
+    const account = runtime.config.getAccount(provider);
+    const providerConfig = runtime.config.getProvider(account?.accountOf ?? provider);
+    if (containsCommand(account, isCommandConfigValue) || containsCommand(providerConfig, isCommandConfigValue)) {
+      throw new Error('Command-valued council configuration is not allowed.');
+    }
+  }
+  return { runtime, isCommandConfigValue };
+}
+
+export async function openCouncilTarget(codingAgent, expected, piPackage) {
+  const { runtime, isCommandConfigValue } = await createReadOnlyCouncilRuntime(codingAgent, piPackage, [expected.provider]);
+  if (expected.api === 'claude-code-stream-json') {
+    const configured = process.env.AGENT_CAT_COUNCIL_CLAUDE_PROVIDER;
+    if (!configured || !isAbsolute(configured) || await realpath(configured) !== CLAUDE_PROVIDER) {
+      throw new Error('Pinned Claude Code provider required.');
+    }
+    const requirePi = createRequire(join(piPackage, 'package.json'));
+    const jiti = requirePi('jiti').createJiti(join(piPackage, 'dist/cli.js'), {
+      fsCache: false,
+      alias: {
+        '@earendil-works/pi-coding-agent': join(piPackage, 'dist/index.js'),
+        '@earendil-works/pi-ai/providers/all': join(piPackage, 'node_modules/@earendil-works/pi-ai/dist/providers/all.js'),
+        '@earendil-works/pi-ai': join(piPackage, 'node_modules/@earendil-works/pi-ai/dist/index.js'),
+      },
+    });
+    const { createCatalog } = await jiti.import(join(dirname(CLAUDE_PROVIDER), 'model-catalog.ts'));
+    if (createCatalog().nativeModel(expected.id) !== expected.id) throw new Error('Claude native model alias refused.');
+    const { createClaudeCodeProvider } = await jiti.import(CLAUDE_PROVIDER);
+    const { TurnRelay } = await jiti.import(join(dirname(CLAUDE_PROVIDER), 'turn-relay.ts'));
+    const beginTurn = TurnRelay.prototype.beginTurn;
+    let turns = 0;
+    // The pinned provider does not expose its native payload hook. Guard its
+    // one-shot relay after transcript rewriting and before any upstream I/O.
+    TurnRelay.prototype.beginTurn = function (onEvent, transform, betas) {
+      if (turns++ !== 0 || typeof transform !== 'function') throw new Error('Council Claude turn refused.');
+      return beginTurn.call(this, onEvent, body => {
+        const rewritten = transform(body);
+        const payload = JSON.parse(Buffer.from(rewritten).toString('utf8'));
+        if (!payload || payload.model !== expected.id || payload.max_tokens !== MAX_TOKENS || payload.stream !== true ||
+            (payload.tools !== undefined && (!Array.isArray(payload.tools) || payload.tools.length !== 0))) {
+          throw new Error('Council Claude payload refused.');
+        }
+        // The pinned Claude adapter does not propagate SimpleStreamOptions.temperature.
+        payload.temperature = TEMPERATURE;
+        return Buffer.from(JSON.stringify(payload));
+      }, betas);
+    };
+    runtime.registerNativeProvider(createClaudeCodeProvider());
+  }
+  // Restore only locally cached catalogue metadata; never run provider discovery here.
+  await runtime.refresh({ allowNetwork: false, providers: [expected.provider] });
+  if (containsCommand(runtime.getPhysicalModel(expected.provider, expected.id)?.headers, isCommandConfigValue)) {
+    throw new Error('Command-valued model headers are not allowed.');
+  }
+  return { consult: boundedCouncilConsultation(runtime, expected), close: () => runtime.settleCredentialWrites() };
+}

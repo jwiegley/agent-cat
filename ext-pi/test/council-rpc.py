@@ -36,7 +36,7 @@ def dump(path, value):
 
 
 class Pi:
-    def __init__(self, root, name, script, allow=None, fork=None, excluded=None):
+    def __init__(self, root, name, script, allow=None, fork=None, excluded=None, extra_env=None, extra_extensions=(), tools=None, prepare=None):
         self.allow = allow
         self.excluded = excluded or []
         self.events = []
@@ -51,6 +51,8 @@ class Pi:
         dump(self.dir / "agent/models.json", {"providers": {"council-inert": {
             "baseUrl": "http://127.0.0.1:0", "apiKey": "unused-fixture", "api": "openai-completions",
             "models": [{"id": "idle-only"}]}}})
+        if prepare:
+            prepare(self.dir)
         sessions = ["--session-dir", str(self.dir / "sessions")]
         if fork is not None:
             sessions.extend(["--fork", str(fork)])
@@ -62,11 +64,14 @@ class Pi:
                "WF_COUNCIL_RUNNER": required_path("WF_COUNCIL_RUNNER"), "PYTHONDONTWRITEBYTECODE": "1", "PI_TELEMETRY": "0"}
         if excluded is not None:
             env["WF_COUNCIL_EXCLUSIONS"] = json.dumps(excluded)
+        if extra_env:
+            env.update(extra_env)
         self.p = subprocess.Popen([required_path("COUNCIL_TEST_NODE"), required_path("COUNCIL_TEST_PI_CLI"),
             "--mode", "rpc", "--offline", *sessions, "--approve", "--no-context-files",
-            "--no-builtin-tools", "--tools", "agent_cat_council,agent_cat_workflow",
+            "--no-builtin-tools", "--tools", tools or "agent_cat_council,agent_cat_workflow",
             "--no-mcp", "--no-skills", "--no-prompt-templates", "--no-extensions", "-e", str(HERE / "src/index.ts"),
-            "-e", str(HERE / "test/fixtures/faux-model.ts"), "--model", "/".join(MODEL)], stdin=subprocess.PIPE,
+            "-e", str(HERE / "test/fixtures/faux-model.ts"),
+            *[arg for extension in extra_extensions for arg in ("-e", str(extension))], "--model", "/".join(MODEL)], stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=self.dir / "work", env=env, encoding="utf-8")
         def read():
             for line in self.p.stdout:
