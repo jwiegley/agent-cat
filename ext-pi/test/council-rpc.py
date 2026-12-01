@@ -36,7 +36,7 @@ def dump(path, value):
 
 
 class Pi:
-    def __init__(self, root, name, script, allow=None, fork=None, excluded=None, extra_env=None, extra_extensions=(), tools=None, prepare=None):
+    def __init__(self, root, name, script, allow=None, fork=None, excluded=None, extra_env=None, extra_extensions=(), tools=None, prepare=None, entry=None):
         self.allow = allow
         self.excluded = excluded or []
         self.events = []
@@ -69,7 +69,7 @@ class Pi:
         self.p = subprocess.Popen([required_path("COUNCIL_TEST_NODE"), required_path("COUNCIL_TEST_PI_CLI"),
             "--mode", "rpc", "--offline", *sessions, "--approve", "--no-context-files",
             "--no-builtin-tools", "--tools", tools or "agent_cat_council,agent_cat_workflow",
-            "--no-mcp", "--no-skills", "--no-prompt-templates", "--no-extensions", "-e", str(HERE / "src/index.ts"),
+            "--no-mcp", "--no-skills", "--no-prompt-templates", "--no-extensions", "-e", str(entry or HERE / "src/index.ts"),
             "-e", str(HERE / "test/fixtures/faux-model.ts"),
             *[arg for extension in extra_extensions for arg in ("-e", str(extension))], "--model", "/".join(MODEL)], stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=self.dir / "work", env=env, encoding="utf-8")
@@ -274,6 +274,28 @@ def check_exclusion(root):
     print("Pi RPC fixture: absent exclusion refused; exact exclusion approved, bound to original policy, and read by origin model.")
 
 
+def check_consult(root):
+    root.mkdir()
+    nonce = uuid.uuid4().hex
+    fixture(root, nonce)
+    entry = root / 'managed-consult.ts'
+    entry.write_text('import extension from ' + json.dumps(str(HERE / 'src/index.ts')) + ';\n'
+                     'export default pi => extension(pi, {consultScope: () => ({kind:"ok",scope:"work"})});\n')
+    for allow in (False, True):
+        with Pi(root, f'command-{allow}', [], allow, entry=entry) as session:
+            session.state()
+            session.command('prompt', message='/wf consult ' + QUESTION)
+            session.notice(nonce if allow else 'declined')
+            assert session.allow is None
+            batches = list((root / 'state/councils').glob('*'))
+            assert len(batches) == int(allow), 'expected exactly one reviewed batch or none on decline'
+            if allow:
+                value = json.loads((batches[0] / 'runtime/result.json').read_text())['result']['value']
+                assert (value['requested'], value['valid']) == (3, 2)
+                assert value['synthesizer'] == SEATS[0]
+    print('Pi RPC /wf consult fixture: declined without launch; approved partial decision displayed in origin.')
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prepare", type=Path, metavar="NEW_DIR", help="write a TUI fixture only; never run Pi")
@@ -282,6 +304,7 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory(prefix="council-pi-test-") as scratch:
             root = Path(scratch).resolve()
             check(root)
+            check_consult(root / "consult-test")
             check_exclusion(root / "waiver-test")
     else:
         args.prepare.mkdir(mode=0o700, exist_ok=False)

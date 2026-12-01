@@ -12,7 +12,7 @@ import { formatLocalResult } from "./local-result.ts";
 import { assertLocalStateRoot } from "./root-role.ts";
 import { readVerifiedResult } from "./supervisor.ts";
 import type { ResultRef } from "./types.ts";
-
+import { consultRoute, type ConsultRequest, type ConsultScope } from "./consult-route.ts";
 const TOOL = "agent_cat_council";
 const ENTRY = "agent-cat-council";
 const LIMIT = 128 * 1024;
@@ -124,7 +124,8 @@ function reference(reply: unknown, runId: string): ResultRef {
 }
 
 /** Opt-in reviewed batches. Normal local runs and manager results retain their existing visibility. */
-export function registerCouncil(pi: ExtensionAPI): void {
+export type ConsultScopeReader = (ctx: ExtensionContext) => { kind: string; scope?: ConsultScope };
+export function registerCouncil(pi: ExtensionAPI, sessionScope?: ConsultScopeReader) {
   const configured = process.env.AGENT_CAT_COUNCIL_BATCH;
   if (!configured) return;
   let session: string | undefined;
@@ -169,13 +170,11 @@ export function registerCouncil(pi: ExtensionAPI): void {
     return changed ? { messages } : undefined;
   });
 
-  pi.registerTool({
-    name: TOOL, label: "Reviewed scoped council", parameters: requestSchema,
-    description: "Review an explicitly scoped native council. A bounded provider run requires separate human confirmation; fixture mode makes no provider calls. The verified decision returns only to the requesting session and model.",
-    async execute(callId, request, signal, _update, ctx) {
+  const run = async (callId: string, request: ConsultRequest, signal: AbortSignal | undefined,
+    ctx: ExtensionContext, scopeStillCurrent: () => boolean = () => true) => {
       const origin = session, epoch = lifetime, recipient = recipientOf(ctx);
       const active = () => origin && recipient && epoch === lifetime && !epoch.signal.aborted && !signal?.aborted &&
-        session === origin && ctx.sessionManager.getSessionId() === origin && recipientOf(ctx) === recipient && ctx.isProjectTrusted();
+        session === origin && ctx.sessionManager.getSessionId() === origin && recipientOf(ctx) === recipient && ctx.isProjectTrusted() && scopeStillCurrent();
       if (!active() || !ctx.hasUI || !recipient) return refusal("Council needs its initiating model, a trusted session and interactive approval.");
       let phase = "preflight";
       try {
@@ -289,6 +288,36 @@ export function registerCouncil(pi: ExtensionAPI): void {
       } catch {
         return refusal(`Council refused, interrupted, or unverifiable during ${phase}. No decision returned.`);
       }
-    },
+  };
+  pi.registerTool({
+    name: TOOL, label: "Reviewed scoped council", parameters: requestSchema,
+    description: "Review an explicitly scoped native council and return its verified decision to the requesting session and model.",
+    execute: (id, req, signal, _update, ctx) => run(id, req, signal, ctx),
   });
+  return async (question: string, ctx: ExtensionContext) => {
+    const tablePath = process.env.WF_COUNCIL_ROSTER;
+    if (!sessionScope || !tablePath || !isAbsolute(tablePath)) return ctx.ui.notify("Managed consult routing is unavailable. Nothing launched.", "error");
+    if (!ctx.isProjectTrusted() || !ctx.hasUI) return;
+    const origin = lifetime;
+    const recipient = recipientOf(ctx);
+    let table: unknown;
+    try { table = JSON.parse(await readFile(tablePath, "utf8")); }
+    catch { return ctx.ui.notify("Cannot read the managed consult routing table. Nothing launched.", "error"); }
+    const scopeNow = (): ConsultScope | undefined => {
+      const s = sessionScope(ctx);
+      if (s.kind !== "ok" || (s.scope !== "work" && s.scope !== "personal" && s.scope !== "local")) return;
+      const local = object(table) && object(table.local) ? table.local.providers : undefined;
+      if (!Array.isArray(local) || !local.every(v => typeof v === "string")) return;
+      if (ctx.model && (local.includes(ctx.model.provider) || (ctx.model.provider === "smart-router" && ctx.model.id === "local"))) return "local";
+      return s.scope;
+    };
+    try {
+      const scope = scopeNow();
+      if (!scope || origin !== lifetime || recipient !== recipientOf(ctx)) return ctx.ui.notify("Consult scope or session unavailable. Nothing launched.", "error");
+      if (JSON.parse(process.env.WF_COUNCIL_EXCLUSIONS ?? "[]").length !== 0) return ctx.ui.notify("Managed consult does not permit roster exclusions.", "error");
+      const request = consultRoute(table, scope, question);
+      const reply = await run(randomUUID(), request, undefined, ctx, () => scopeNow() === scope);
+      if ("isError" in reply && reply.isError) ctx.ui.notify(reply.content[0]!.text, "warning");
+    } catch (error) { ctx.ui.notify(error instanceof Error ? error.message : "Consult routing failed.", "error"); }
+  };
 }

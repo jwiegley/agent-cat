@@ -17894,6 +17894,26 @@ Source: fess audit /Users/johnw/Products/agent-cat-workflow-manager/implementati
 ]
 #+end_src
 
+* DOING [#C] Resolve and review /wf consult from the active scoped routing table
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-t1im
+:LABELS:   []
+:ISSUE_TYPE: feature
+:CREATED:  [2026-12-01 Tue 12:37]
+:MODIFIED: [2026-12-01 Tue 12:49]
+:CREATED_BY: johnw
+:SOURCE_REPO: agent-cat
+:SOURCE_REPO_PATH: /Users/johnw/src/.worktrees/scoped-council/agent-cat
+:ORIGINAL_SIZE: 0
+:END:
+
+First SUPER seat synthesizes. Keep unsupported seats visible, uncalled, in denominator. Preserve /council. Refocus 2026-12-01T20:37Z; next 21:37Z. No push, activation, or live smoke authorized.
+
+** Notes
+
+Local /wf consult command wired to reviewed batch; scoped roster resolver and injected session scope tested. RPC fixture shows decline starts zero batches and approved 2/3 decision displays. Managed package, release, and fresh-session verification still pending. Refocus 20:37Z; next 21:37Z.
+
 * DONE [#D] A stale mutation anchor stops the policies gate only when its audit runs
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17
