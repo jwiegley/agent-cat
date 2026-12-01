@@ -9198,6 +9198,47 @@ Acceptance: the entry describes the visible key outcome. As the refocus note req
 ]
 #+end_src
 
+* DOING [#C] Deliver an approved verified workflow decision only to the initiating Pi agent
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-im0e
+:LABELS:   []
+:ISSUE_TYPE: task
+:CREATED:  [2026-11-30 Mon 15:06]
+:MODIFIED: [2026-11-30 Mon 16:27]
+:CREATED_BY: johnw
+:SOURCE_REPO: agent-cat
+:SOURCE_REPO_PATH: /Users/johnw/src/.worktrees/scoped-council/agent-cat
+:ORIGINAL_SIZE: 0
+:END:
+
+Retain private operator display by default. Prove the opt-in verified result path and session isolation with deterministic fixtures.
+
+** Notes
+
+Refocus 2026-12-01T00:07Z; next by 01:07Z. Native fixture and origin/peer RPC delivery proven. Finish isolation cases, reproducible runbook and exact comparison feasibility; no live inference or scope change approved. Do not widen host support to pass a gate.
+
+** Comments
+
+#+begin_src json
+[
+  {
+    "id": 830,
+    "issue_id": "acat-im0e",
+    "author": "johnw",
+    "text": "Real Pi 1.7.0 RPC fixture passed: verified 2/3 partial, operator display, next model consumed a fresh nonce, persisted tool result was receipt only, second session sharing state denied. No provider calls. Typecheck passed; 25 integration tests passed. Unit matrix rejects shell Node 22.23.5 (accepts 22.23.3/.4).",
+    "created_at": "2026-12-01T00:01:00Z"
+  },
+  {
+    "id": 831,
+    "issue_id": "acat-im0e",
+    "author": "johnw",
+    "text": "Offline RPC verified operator display and actual next-model consumption, forked session denied with copied persisted receipt, changed model revoked old grant, decline created no batch. Type check and 25 integration tests passed. Unit result: 285 passed, 45 skipped, 1 host-matrix failure (Node 22.23.5 outside 22.23.3/.4). Preserve matrix and rerun in supported environment. No live inference.",
+    "created_at": "2026-12-01T00:27:59Z"
+  }
+]
+#+end_src
+
 * DONE [#C] Answer named tools with registered Haskell functions
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17

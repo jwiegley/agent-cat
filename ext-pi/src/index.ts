@@ -17,6 +17,7 @@ import type { SessionOptions } from "./manager/session.ts";
 import { ManagerRequests, toolContext, type CommandRecord, type ModelForkEdit } from "./manager-ui.ts";
 import { ServiceMode, type ServiceConnection, type ServiceSelection } from "./service-mode.ts";
 import { RunSupervisor, type OwnedRun } from "./supervisor.ts";
+import { registerCouncil } from "./council.ts";
 import { StreamLog } from "./test-hooks.ts";
 import type { ClientMode, ControlAckSnapshot, RoutingInspection, RunnerConfig, RunSnapshot, TargetKind, WorkflowDescriptor } from "./types.ts";
 
@@ -27,6 +28,7 @@ import type { ClientMode, ControlAckSnapshot, RoutingInspection, RunnerConfig, R
 export type ExtensionHooks = { readonly manager?: SessionOptions };
 
 export default function agentCatExtension(pi: ExtensionAPI, hooks: ExtensionHooks = {}): void {
+  registerCouncil(pi);
   const supervisor = new RunSupervisor();
   const preparations = new Set<AbortController>();
   let lastContext: ExtensionContext | undefined;

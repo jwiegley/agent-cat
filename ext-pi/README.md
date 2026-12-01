@@ -1730,6 +1730,14 @@ remote live targets require an explicit confirmation of charge and ownership.
 The intent-based permission policy of agent-cat under ACP remains
 authoritative.
 
+## Reviewed council fixtures
+
+Setting `AGENT_CAT_COUNCIL_BATCH` to the absolute path of the trusted native batch client registers `agent_cat_council` and `/wf-council-result RUN_ID`. The feature is absent when the variable is unset. The client accepts `WF_COUNCIL_MODE=fixture` and absolute paths in `WF_COUNCIL_RUNNER`, `WF_COUNCIL_ROSTER` and `WF_COUNCIL_FIXTURE_TABLE`. Pi supplies a fresh private batch directory. A model cannot select the executable, a filesystem path or an approval flag. The operator reviews the question, recipient, complete roster and conditional synthesis before anything runs.
+
+The operator sees the verified result in Pi. The council tool message and the custom entry store a receipt. Only the matching tool call in the originating session and model receives the decision in model context. The command displays one of the sixteen most recently retained results. A model or session change clears retention. The runtime files belong to the local operator, and a later message that quotes the decision is ordinary conversation history. This feature does not change retention for other workflows or give a second session access through the shared run catalogue.
+
+For the build, launch, roster and retrieval commands, see `doc/scoped-council.md` in the sibling agent-workflows worktree. The standalone check is `ext-pi/test/council-rpc.py`. Its `--prepare NEW_DIR` mode writes synthetic inputs for an interactive run without starting Pi.
+
 ## Results of local runs
 
 A local run that ends `succeeded` with a result shows that result in Pi
