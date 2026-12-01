@@ -26,9 +26,10 @@ for await (const line of readline.createInterface({ input: process.stdin, crlfDe
   prompted = true;
   const body = JSON.stringify({ model: process.env.COUNCIL_TEST_CLAUDE_BAD === 'model' ? 'wrong-model' : model,
     max_tokens: Number(process.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS) + (process.env.COUNCIL_TEST_CLAUDE_BAD === 'limit' ? 1 : 0),
+    ...(process.env.COUNCIL_TEST_CLAUDE_BAD === 'tools' ? { tools: [{ name: 'fixture' }] } : {}),
     messages: [{ role: 'user', content: [{ type: 'text', text: 'synthetic fixture' }] }], stream: true });
   const post = () => new Promise((resolve, reject) => {
-    const request = http.request(`${base.href}/v1/messages`, { method: 'POST', headers: { 'content-type': 'application/json' } }, response => {
+    const request = http.request(`${base.href}/v1/messages`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer fixture-claude-header-secret' } }, response => {
       trace({ kind: 'relay-response', status: response.statusCode });
       response.resume();
       response.on('end', resolve);

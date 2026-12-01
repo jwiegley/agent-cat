@@ -177,6 +177,7 @@ export function registerCouncil(pi: ExtensionAPI): void {
       const active = () => origin && recipient && epoch === lifetime && !epoch.signal.aborted && !signal?.aborted &&
         session === origin && ctx.sessionManager.getSessionId() === origin && recipientOf(ctx) === recipient && ctx.isProjectTrusted();
       if (!active() || !ctx.hasUI || !recipient) return refusal("Council needs its initiating model, a trusted session and interactive approval.");
+      let phase = "preflight";
       try {
         const mode = process.env.WF_COUNCIL_MODE;
         if (!isAbsolute(configured) || (mode !== "fixture" && mode !== "bounded")) return refusal("An explicit host council mode is required.");
@@ -200,6 +201,7 @@ export function registerCouncil(pi: ExtensionAPI): void {
         const cancellation = signal ? AbortSignal.any([epoch.signal, signal]) : epoch.signal;
         const state = stateDirectory();
         await assertLocalStateRoot(state);
+        phase = "review";
         const review = await invoke(executable, "review", JSON.stringify(request), ctx.cwd, env, cancellation);
         if (!object(review) || review.version !== 1 || review.mode !== mode || review.batchSha256 !== batchSha256 ||
             canonicalJson(review.request) !== canonicalJson(request) || canonicalJson(review.excluded) !== canonicalJson(excluded) ||
@@ -242,6 +244,7 @@ export function registerCouncil(pi: ExtensionAPI): void {
         }
         const frozen = canonicalJson(review);
         const observations = mode === "bounded" ? [...request.seats, request.synthesizer].map(id => registryObservation(ctx, id)) : [];
+        phase = "approval";
         if (!active()) return refusal("Council session changed before review.");
         if (!await ctx.ui.confirm("Run this council and return its verified decision?", [
           `Batch client: ${executable}`, `Recipient: ${recipient} in this Pi session`,
@@ -263,7 +266,9 @@ export function registerCouncil(pi: ExtensionAPI): void {
         await mkdir(parent, { recursive: true, mode: 0o700 });
         if ((await lstat(parent)).isSymbolicLink()) throw new Error("Indirect council state directory.");
         const runId = randomUUID(), storeDir = join(await realpath(parent), runId);
+        phase = "execution";
         const reply = await invoke(executable, "execute", frozen, ctx.cwd, { ...env, WF_COUNCIL_BATCH_DIR: storeDir }, cancellation, executeTimeout);
+        phase = "verification";
         const ref = reference(reply, runId);
         const result = await readVerifiedResult(storeDir, runId, ref);
         const v = result.value;
@@ -281,7 +286,7 @@ export function registerCouncil(pi: ExtensionAPI): void {
         if (ctx.mode !== "tui") ctx.ui.notify(display, "info");
         return { content: [{ type: "text" as const, text: marker }], details: { runId, sha256: ref.sha256 } };
       } catch {
-        return refusal("Council refused, interrupted, or unverifiable. No decision returned.");
+        return refusal(`Council refused, interrupted, or unverifiable during ${phase}. No decision returned.`);
       }
     },
   });

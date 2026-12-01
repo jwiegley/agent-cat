@@ -94,6 +94,15 @@ def run(root):
             assert not marker.exists(), 'refusal launched synthetic Claude'
             councils = root / 'state/councils'
             assert not councils.exists() or not list(councils.iterdir()), 'refusal created a batch'
+    invalid = extra | {'WF_COUNCIL_CREDENTIAL_ENV': json.dumps({'google-p': ['MISSING_FIXTURE_KEY']})}
+    with GatedPi(root, 'invalid-env', invalid, False) as pi:
+        pi.state()
+        pi.command('prompt', message='Test preflight failure with synthetic data.')
+        pi.until(lambda e: e.get('type') == 'agent_end')
+        results = [m for m in pi.command('get_messages')['messages'] if m.get('toolName') == 'agent_cat_council']
+        assert len(results) == 1 and results[0].get('isError') and not pi.confirmations
+        assert 'during preflight' in json.dumps(results[0]['content'])
+        assert not marker.exists(), 'invalid preflight launched synthetic Claude'
     print('Pi RPC bounded review: exact synthetic plan shown; declining either authorization launches nothing.')
 
 

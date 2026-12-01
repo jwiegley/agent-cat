@@ -34,6 +34,9 @@ globalThis.WebSocket = class { constructor() { sockets++; throw new Error('WebSo
 try {
   const coding = await import(pathToFileURL(join(pi, 'dist/index.js')).href);
   const expected = { provider: 'openai-codex-p', id: 'fixture-model', api: 'openai-codex-responses' };
+  process.env.AGENT_CAT_COUNCIL_SECRET_ENV_NAMES = JSON.stringify(['PATH']);
+  await assert.rejects(openCouncilTarget(coding, expected, pi), /Invalid council credential environment names/);
+  delete process.env.AGENT_CAT_COUNCIL_SECRET_ENV_NAMES;
   const expired = await openCouncilTarget(coding, expected, pi);
   await assert.rejects(expired.consult('synthetic fixture'), /unverifiable/);
   await expired.close();

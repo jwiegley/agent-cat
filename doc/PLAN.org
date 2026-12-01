@@ -9205,7 +9205,7 @@ Acceptance: the entry describes the visible key outcome. As the refocus note req
 :LABELS:   []
 :ISSUE_TYPE: task
 :CREATED:  [2026-11-30 Mon 15:06]
-:MODIFIED: [2026-11-30 Mon 23:19]
+:MODIFIED: [2026-12-01 Tue 00:56]
 :CREATED_BY: johnw
 :SOURCE_REPO: agent-cat
 :SOURCE_REPO_PATH: /Users/johnw/src/.worktrees/scoped-council/agent-cat
@@ -9216,7 +9216,7 @@ Retain private operator display by default. Prove the opt-in verified result pat
 
 ** Notes
 
-Refocus 2026-12-01T06:52Z: bounded ACP and verified session-bound Pi delivery pass synthetic end-to-end; Claude CLI credential refresh remains separately gated. Typecheck and 25 integration tests pass; full unit suite remains blocked by Node 22.23.5 host-matrix mismatch. No live inference approved. Next refocus by 07:52Z.
+Refocus 2026-12-01T08:00Z: independent audit found Claude credential-echo and lifecycle coverage gaps. Address offline; no live comparison authorized. Pi unit suite remains non-green on Node 22.23.5 host matrix. Next refocus by 09:00Z.
 
 ** Comments
 
@@ -9249,6 +9249,13 @@ Refocus 2026-12-01T06:52Z: bounded ACP and verified session-bound Pi delivery pa
     "author": "johnw",
     "text": "Operator authorized possible Claude auth-status network activity and login/keychain refresh in principle. No inference or live trial was authorized. The CLI is not network-sandboxed; exact trial approval remains separate.",
     "created_at": "2026-12-01T07:19:04Z"
+  },
+  {
+    "id": 834,
+    "issue_id": "acat-im0e",
+    "author": "johnw",
+    "text": "Independent audit remediation: bounded stages reject echoes of approved environment secrets and sensitive Claude relay headers; restore the relay guard on close. Synthetic split-echo, Claude EOF/session-cancel/SIGTERM worker reaping, and wf-kill tests pass. No live comparison approved.",
+    "created_at": "2026-12-01T08:56:22Z"
   }
 ]
 #+end_src

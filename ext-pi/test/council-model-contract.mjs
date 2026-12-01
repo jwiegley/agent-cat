@@ -244,3 +244,20 @@ test('credential queries and echoes are refused without releasing the secret', a
     assert.equal(echo.counts().sends, 1);
   }
 });
+
+test('request and init headers are both protected, as are Claude environment secrets', async () => {
+  const route = routes[1];
+  const requestHeader = setup(route, async (model, _context, options, reply) => {
+    options.onPayload(payloadFor(route), model);
+    const request = new Request(route.url, { method: 'POST', headers: { authorization: 'Bearer fixture-request-secret' } });
+    await options.fetch(request, { method: 'POST', headers: { 'x-fixture': 'public' } });
+    return reply({ content: [{ type: 'text', text: 'fixture-request-secret' }] });
+  });
+  await assert.rejects(boundedCouncilConsultation(requestHeader.runtime, requestHeader.expected, requestHeader.fetch)('fixture'), /unverifiable/);
+  const claude = setup(routes[3], async (_model, _context, _options, reply) => reply({
+    content: [{ type: 'text', text: 'fixture-claude-env-secret' }],
+    diagnostics: [{ type: 'claude-code.turn-relay', details: { upstreamRequests: 1, blockedRequests: 0 } }],
+  }));
+  await assert.rejects(boundedCouncilConsultation(claude.runtime, claude.expected, claude.fetch,
+    new Set(['fixture-claude-env-secret']))('fixture'), /unverifiable/);
+});

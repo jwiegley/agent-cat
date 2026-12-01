@@ -8,6 +8,7 @@ import { appendFileSync } from 'node:fs';
 
 const trace = value => appendFileSync(process.env.COUNCIL_TEST_TRACE, `${JSON.stringify(value)}\n`);
 let upstreamRequests = 0;
+if (process.env.COUNCIL_TEST_TRACE_ADAPTER === '1') trace({ kind: 'adapter', pid: process.pid });
 const server = http.createServer(async (request, response) => {
   const chunks = [];
   for await (const part of request) chunks.push(part);
@@ -23,12 +24,16 @@ const server = http.createServer(async (request, response) => {
     response.writeHead(400).end();
     return;
   }
-  const content = JSON.stringify({ position: 'Use elapsed_ms.', reasons: ['Numeric.'], caveats: [] });
+  const position = process.env.COUNCIL_TEST_CLAUDE_ECHO === 'header' ? 'fixture-claude-header-secret' :
+    process.env.COUNCIL_TEST_CLAUDE_ECHO === 'env' ? process.env.FAKE_CREDENTIAL : 'Use elapsed_ms.';
+  const content = JSON.stringify({ position, reasons: ['Numeric.'], caveats: [] });
+  const split = content.indexOf('fixture-') + 'fixture-'.length;
+  const textPieces = process.env.COUNCIL_TEST_CLAUDE_ECHO ? [content.slice(0, split), content.slice(split)] : [content];
   const events = [
     { type: 'message_start', message: { id: 'fixture-message', type: 'message', role: 'assistant',
       model: body.model, content: [], stop_reason: null, usage: { input_tokens: 12, output_tokens: 0 } } },
     { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
-    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: content } },
+    ...textPieces.map(text => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } })),
     { type: 'content_block_stop', index: 0 },
     { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 9 } },
     { type: 'message_stop' },

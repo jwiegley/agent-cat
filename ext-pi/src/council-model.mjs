@@ -42,7 +42,7 @@ function validPayload(payload, expected) {
 }
 
 /** One fresh, physical model consultation. Provider errors and headers never escape. */
-export function boundedCouncilConsultation(runtime, expected, fetchImpl = globalThis.fetch) {
+export function boundedCouncilConsultation(runtime, expected, fetchImpl = globalThis.fetch, knownSecrets = new Set()) {
   if (!runtime || typeof runtime.getPhysicalModel !== 'function' || typeof runtime.completeSimple !== 'function' ||
       !expected || typeof expected.provider !== 'string' || !expected.provider ||
       typeof expected.id !== 'string' || !expected.id || typeof expected.api !== 'string') {
@@ -50,7 +50,7 @@ export function boundedCouncilConsultation(runtime, expected, fetchImpl = global
   }
   expected = Object.freeze({ provider: expected.provider, id: expected.id, api: expected.api });
   const route = ROUTES[expected.api];
-  if (!route || typeof fetchImpl !== 'function') throw new Error('Unapproved council API.');
+  if (!route || typeof fetchImpl !== 'function' || !(knownSecrets instanceof Set)) throw new Error('Unapproved council API.');
   const model = runtime.getPhysicalModel(expected.provider, expected.id);
   if (!sameModel(model, expected, route)) throw new Error('Exact bounded council model unavailable.');
   // Pi account wrappers pass their base provider to onPayload, then relabel replies.
@@ -73,7 +73,7 @@ export function boundedCouncilConsultation(runtime, expected, fetchImpl = global
       throw new Error('Invalid council prompt.');
     }
     let requests = 0, payloads = 0, violation = false;
-    const secrets = new Set();
+    const secrets = knownSecrets;
     const timeout = AbortSignal.timeout(TIMEOUT_MS);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
     const permittedFetch = async (input, init = {}) => {
@@ -93,8 +93,8 @@ export function boundedCouncilConsultation(runtime, expected, fetchImpl = global
         violation = true;
         throw new Error('Council provider request refused.');
       }
-      const headers = new Headers(init.headers ?? (input instanceof Request ? input.headers : undefined));
-      for (const [name, value] of headers) {
+      const headers = [input instanceof Request ? input.headers : undefined, init.headers];
+      for (const source of headers) for (const [name, value] of new Headers(source)) {
         if (/(?:authorization|api.?key|token|secret|credential|account.?id)/i.test(name) && value) {
           secrets.add(value);
           const bearer = /^Bearer\s+(\S+)$/i.exec(value);

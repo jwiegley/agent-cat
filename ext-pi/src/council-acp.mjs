@@ -19,6 +19,28 @@ export function containsCommand(value, isCommand) {
   return false;
 }
 
+function knownCredentialValues() {
+  const names = JSON.parse(process.env.AGENT_CAT_COUNCIL_SECRET_ENV_NAMES ?? '[]');
+  if (!Array.isArray(names) || names.length > 16 || new Set(names).size !== names.length ||
+      names.some(name => typeof name !== 'string' || !/^[A-Z][A-Z0-9_]{0,127}$/.test(name) ||
+        ['PATH', 'HOME', 'CLAUDE_CONFIG_DIR'].includes(name) || /^(?:PI_|NODE_|AGENT_CAT_|WF_COUNCIL_|COUNCIL_TEST_)/.test(name) ||
+        process.env[name] === undefined)) {
+    throw new Error('Invalid council credential environment names.');
+  }
+  return new Set(names.map(name => process.env[name]).filter(value => typeof value === 'string' && value.length > 0));
+}
+
+function captureCredentialHeaders(secrets, headers) {
+  for (const [name, raw] of Object.entries(headers ?? {})) {
+    if (!/(?:authorization|api.?key|token|secret|credential|account.?id)/i.test(name)) continue;
+    for (const value of Array.isArray(raw) ? raw : [raw]) {
+      if (typeof value !== 'string' || !value) continue;
+      secrets.add(value);
+      if (/^Bearer\s+/i.test(value)) secrets.add(value.replace(/^Bearer\s+/i, ''));
+    }
+  }
+}
+
 export function parseCouncilTarget(text) {
   const value = JSON.parse(text);
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
@@ -67,49 +89,65 @@ export async function createReadOnlyCouncilRuntime(codingAgent, piPackage, provi
 }
 
 export async function openCouncilTarget(codingAgent, expected, piPackage) {
+  const secrets = knownCredentialValues();
   const { runtime, isCommandConfigValue } = await createReadOnlyCouncilRuntime(codingAgent, piPackage, [expected.provider]);
-  if (expected.api === 'claude-code-stream-json') {
-    const configured = process.env.AGENT_CAT_COUNCIL_CLAUDE_PROVIDER;
-    if (!configured || !isAbsolute(configured) || await realpath(configured) !== CLAUDE_PROVIDER) {
-      throw new Error('Pinned Claude Code provider required.');
+  let restore = () => {};
+  try {
+    if (expected.api === 'claude-code-stream-json') {
+      const configured = process.env.AGENT_CAT_COUNCIL_CLAUDE_PROVIDER;
+      if (!configured || !isAbsolute(configured) || await realpath(configured) !== CLAUDE_PROVIDER) {
+        throw new Error('Pinned Claude Code provider required.');
+      }
+      const requirePi = createRequire(join(piPackage, 'package.json'));
+      const jiti = requirePi('jiti').createJiti(join(piPackage, 'dist/cli.js'), {
+        fsCache: false,
+        alias: {
+          '@earendil-works/pi-coding-agent': join(piPackage, 'dist/index.js'),
+          '@earendil-works/pi-ai/providers/all': join(piPackage, 'node_modules/@earendil-works/pi-ai/dist/providers/all.js'),
+          '@earendil-works/pi-ai': join(piPackage, 'node_modules/@earendil-works/pi-ai/dist/index.js'),
+        },
+      });
+      const { createCatalog } = await jiti.import(join(dirname(CLAUDE_PROVIDER), 'model-catalog.ts'));
+      if (createCatalog().nativeModel(expected.id) !== expected.id) throw new Error('Claude native model alias refused.');
+      const { createClaudeCodeProvider } = await jiti.import(CLAUDE_PROVIDER);
+      const { TurnRelay } = await jiti.import(join(dirname(CLAUDE_PROVIDER), 'turn-relay.ts'));
+      const beginTurn = TurnRelay.prototype.beginTurn;
+      let turns = 0;
+      // The pinned provider does not expose its native payload hook. Guard its
+      // one-shot relay after transcript rewriting and before any upstream I/O.
+      const guardedBeginTurn = function (onEvent, transform, betas) {
+        if (turns++ !== 0 || typeof transform !== 'function' || typeof this.handle !== 'function') throw new Error('Council Claude turn refused.');
+        const handle = this.handle;
+        this.handle = function (request, response) {
+          captureCredentialHeaders(secrets, request.headers);
+          return handle.call(this, request, response);
+        };
+        return beginTurn.call(this, onEvent, body => {
+          const rewritten = transform(body);
+          const payload = JSON.parse(Buffer.from(rewritten).toString('utf8'));
+          if (!payload || payload.model !== expected.id || payload.max_tokens !== MAX_TOKENS || payload.stream !== true ||
+              (payload.tools !== undefined && (!Array.isArray(payload.tools) || payload.tools.length !== 0))) {
+            throw new Error('Council Claude payload refused.');
+          }
+          // The pinned Claude adapter does not propagate SimpleStreamOptions.temperature.
+          payload.temperature = TEMPERATURE;
+          return Buffer.from(JSON.stringify(payload));
+        }, betas);
+      };
+      TurnRelay.prototype.beginTurn = guardedBeginTurn;
+      restore = () => { if (TurnRelay.prototype.beginTurn === guardedBeginTurn) TurnRelay.prototype.beginTurn = beginTurn; };
+      runtime.registerNativeProvider(createClaudeCodeProvider());
     }
-    const requirePi = createRequire(join(piPackage, 'package.json'));
-    const jiti = requirePi('jiti').createJiti(join(piPackage, 'dist/cli.js'), {
-      fsCache: false,
-      alias: {
-        '@earendil-works/pi-coding-agent': join(piPackage, 'dist/index.js'),
-        '@earendil-works/pi-ai/providers/all': join(piPackage, 'node_modules/@earendil-works/pi-ai/dist/providers/all.js'),
-        '@earendil-works/pi-ai': join(piPackage, 'node_modules/@earendil-works/pi-ai/dist/index.js'),
-      },
-    });
-    const { createCatalog } = await jiti.import(join(dirname(CLAUDE_PROVIDER), 'model-catalog.ts'));
-    if (createCatalog().nativeModel(expected.id) !== expected.id) throw new Error('Claude native model alias refused.');
-    const { createClaudeCodeProvider } = await jiti.import(CLAUDE_PROVIDER);
-    const { TurnRelay } = await jiti.import(join(dirname(CLAUDE_PROVIDER), 'turn-relay.ts'));
-    const beginTurn = TurnRelay.prototype.beginTurn;
-    let turns = 0;
-    // The pinned provider does not expose its native payload hook. Guard its
-    // one-shot relay after transcript rewriting and before any upstream I/O.
-    TurnRelay.prototype.beginTurn = function (onEvent, transform, betas) {
-      if (turns++ !== 0 || typeof transform !== 'function') throw new Error('Council Claude turn refused.');
-      return beginTurn.call(this, onEvent, body => {
-        const rewritten = transform(body);
-        const payload = JSON.parse(Buffer.from(rewritten).toString('utf8'));
-        if (!payload || payload.model !== expected.id || payload.max_tokens !== MAX_TOKENS || payload.stream !== true ||
-            (payload.tools !== undefined && (!Array.isArray(payload.tools) || payload.tools.length !== 0))) {
-          throw new Error('Council Claude payload refused.');
-        }
-        // The pinned Claude adapter does not propagate SimpleStreamOptions.temperature.
-        payload.temperature = TEMPERATURE;
-        return Buffer.from(JSON.stringify(payload));
-      }, betas);
-    };
-    runtime.registerNativeProvider(createClaudeCodeProvider());
+    // Restore only locally cached catalogue metadata; never run provider discovery here.
+    await runtime.refresh({ allowNetwork: false, providers: [expected.provider] });
+    if (containsCommand(runtime.getPhysicalModel(expected.provider, expected.id)?.headers, isCommandConfigValue)) {
+      throw new Error('Command-valued model headers are not allowed.');
+    }
+    return { consult: boundedCouncilConsultation(runtime, expected, globalThis.fetch, secrets),
+      close: async () => { try { await runtime.settleCredentialWrites(); } finally { restore(); } } };
+  } catch (error) {
+    restore();
+    await runtime.settleCredentialWrites();
+    throw error;
   }
-  // Restore only locally cached catalogue metadata; never run provider discovery here.
-  await runtime.refresh({ allowNetwork: false, providers: [expected.provider] });
-  if (containsCommand(runtime.getPhysicalModel(expected.provider, expected.id)?.headers, isCommandConfigValue)) {
-    throw new Error('Command-valued model headers are not allowed.');
-  }
-  return { consult: boundedCouncilConsultation(runtime, expected), close: () => runtime.settleCredentialWrites() };
 }
