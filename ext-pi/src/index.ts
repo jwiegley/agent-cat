@@ -17,6 +17,7 @@ import type { SessionOptions } from "./manager/session.ts";
 import { ManagerRequests, toolContext, type CommandRecord, type ModelForkEdit } from "./manager-ui.ts";
 import { ServiceMode, type ServiceConnection, type ServiceSelection } from "./service-mode.ts";
 import { RunSupervisor, type OwnedRun } from "./supervisor.ts";
+import { registerCouncil } from "./council.ts";
 import { StreamLog } from "./test-hooks.ts";
 import type { ClientMode, ControlAckSnapshot, RoutingInspection, RunnerConfig, RunSnapshot, TargetKind, WorkflowDescriptor } from "./types.ts";
 
@@ -24,9 +25,10 @@ import type { ClientMode, ControlAckSnapshot, RoutingInspection, RunnerConfig, R
  * Options of the extension that Pi does not give. `manager` holds the
  * session options of service mode, for example a test transport.
  */
-export type ExtensionHooks = { readonly manager?: SessionOptions };
+export type ExtensionHooks = { readonly manager?: SessionOptions; readonly consultHost?: import("./council.ts").ConsultHost; readonly consultScope?: import("./council.ts").ConsultScopeReader };
 
 export default function agentCatExtension(pi: ExtensionAPI, hooks: ExtensionHooks = {}): void {
+  const consult = registerCouncil(pi, hooks.consultScope, hooks.consultHost);
   const supervisor = new RunSupervisor();
   const preparations = new Set<AbortController>();
   let lastContext: ExtensionContext | undefined;
@@ -290,6 +292,11 @@ export default function agentCatExtension(pi: ExtensionAPI, hooks: ExtensionHook
     handler: async (args, ctx) => {
       if (!ctx.hasUI) return ctx.ui.notify("/wf requires interactive approval and is unavailable in this mode", "error");
       if (!ctx.isProjectTrusted()) return ctx.ui.notify("/wf requires a trusted project", "error");
+      const query = /^\s*consult(?:\s+([\s\S]*))?$/u.exec(args);
+      if (query) {
+        if (!consult) return ctx.ui.notify("Consult is not configured. Nothing launched.", "error");
+        return consult(query[1] ?? "", ctx);
+      }
       const sessionId = process.env.AGENTDECK_INSTANCE_ID?.trim();
       if (!sessionId) {
         return ctx.ui.notify("/wf requires a current Agent Deck session (AGENTDECK_INSTANCE_ID is unavailable). "

@@ -1730,6 +1730,12 @@ remote live targets require an explicit confirmation of charge and ownership.
 The intent-based permission policy of agent-cat under ACP remains
 authoritative.
 
+## Reviewed consults
+
+When the host supplies a session scope reader and consult settings, enter `/wf consult <question>`. The model may request the same review through `agent_cat_council` with only the question. Neither caller selects the seats. Check the scope, ordered SUPER panel, first-seat synthesizer, unsupported seats, and limits before approving. Declining launches no batch.
+
+The requesting session displays participation and the verified decision, or reports that no decision was reached. Synthesis requires two valid independent opinions. Unsupported seats count as requested, not as votes. Pi startup authentication checks and Claude CLI authentication or refresh can have effects outside the guarded worker. Consult settings belong to the managed extension instance; do not export them as defaults for child sessions.
+
 ## Results of local runs
 
 A local run that ends `succeeded` with a result shows that result in Pi
