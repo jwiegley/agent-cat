@@ -289,20 +289,17 @@ export function registerCouncil(pi: ExtensionAPI, sessionScope?: ConsultScopeRea
         return refusal(`Council refused, interrupted, or unverifiable during ${phase}. No decision returned.`);
       }
   };
-  pi.registerTool({
-    name: TOOL, label: "Reviewed scoped council", parameters: requestSchema,
-    description: "Review an explicitly scoped native council and return its verified decision to the requesting session and model.",
-    execute: (id, req, signal, _update, ctx) => run(id, req, signal, ctx),
-  });
-  return async (question: string, ctx: ExtensionContext) => {
+  // In a managed session the caller supplies only the question. Both entry
+  // points resolve and recheck the same session-owned routing policy.
+  const managed = async (question: string, ctx: ExtensionContext, callId: string, signal?: AbortSignal) => {
     const tablePath = process.env.WF_COUNCIL_ROSTER;
-    if (!sessionScope || !tablePath || !isAbsolute(tablePath)) return ctx.ui.notify("Managed consult routing is unavailable. Nothing launched.", "error");
-    if (!ctx.isProjectTrusted() || !ctx.hasUI) return;
+    if (!sessionScope || !tablePath || !isAbsolute(tablePath)) return refusal("Managed consult routing is unavailable. Nothing launched.");
+    if (!ctx.isProjectTrusted() || !ctx.hasUI) return refusal("Consult requires a trusted interactive session.");
     const origin = lifetime;
     const recipient = recipientOf(ctx);
     let table: unknown;
     try { table = JSON.parse(await readFile(tablePath, "utf8")); }
-    catch { return ctx.ui.notify("Cannot read the managed consult routing table. Nothing launched.", "error"); }
+    catch { return refusal("Cannot read the managed consult routing table. Nothing launched."); }
     const scopeNow = (): ConsultScope | undefined => {
       const s = sessionScope(ctx);
       if (s.kind !== "ok" || (s.scope !== "work" && s.scope !== "personal" && s.scope !== "local")) return;
@@ -313,11 +310,29 @@ export function registerCouncil(pi: ExtensionAPI, sessionScope?: ConsultScopeRea
     };
     try {
       const scope = scopeNow();
-      if (!scope || origin !== lifetime || recipient !== recipientOf(ctx)) return ctx.ui.notify("Consult scope or session unavailable. Nothing launched.", "error");
-      if (JSON.parse(process.env.WF_COUNCIL_EXCLUSIONS ?? "[]").length !== 0) return ctx.ui.notify("Managed consult does not permit roster exclusions.", "error");
+      if (!scope || origin !== lifetime || recipient !== recipientOf(ctx)) return refusal("Consult scope or session unavailable. Nothing launched.");
+      const exclusions: unknown = JSON.parse(process.env.WF_COUNCIL_EXCLUSIONS ?? "[]");
+      if (!Array.isArray(exclusions) || exclusions.length) return refusal("Managed consult does not permit roster exclusions.");
       const request = consultRoute(table, scope, question);
-      const reply = await run(randomUUID(), request, undefined, ctx, () => scopeNow() === scope);
-      if ("isError" in reply && reply.isError) ctx.ui.notify(reply.content[0]!.text, "warning");
-    } catch (error) { ctx.ui.notify(error instanceof Error ? error.message : "Consult routing failed.", "error"); }
+      return await run(callId, request, signal, ctx, () => scopeNow() === scope);
+    } catch { return refusal("Cannot resolve the configured SUPER panel for this session. No decision returned."); }
+  };
+  if (sessionScope) {
+    pi.registerTool({
+      name: TOOL, label: "Consult the configured panel",
+      parameters: Type.Object({ question: Type.String({ minLength: 1, maxLength: 8192 }) }, { additionalProperties: false }),
+      description: "Request a human-reviewed consult of this session's configured SUPER panel.",
+      execute: (id, req, signal, _update, ctx) => managed(req.question, ctx, id, signal),
+    });
+  } else {
+    pi.registerTool({
+      name: TOOL, label: "Reviewed scoped council", parameters: requestSchema,
+      description: "Review an explicitly scoped native council and return its verified decision to the requesting session and model.",
+      execute: (id, req, signal, _update, ctx) => run(id, req, signal, ctx),
+    });
+  }
+  return async (question: string, ctx: ExtensionContext) => {
+    const reply = await managed(question, ctx, randomUUID());
+    if ("isError" in reply && reply.isError) ctx.ui.notify(reply.content[0]!.text, "warning");
   };
 }

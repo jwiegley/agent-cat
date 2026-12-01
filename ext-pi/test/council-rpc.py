@@ -293,7 +293,23 @@ def check_consult(root):
                 value = json.loads((batches[0] / 'runtime/result.json').read_text())['result']['value']
                 assert (value['requested'], value['valid']) == (3, 2)
                 assert value['synthesizer'] == SEATS[0]
-    print('Pi RPC /wf consult fixture: declined without launch; approved partial decision displayed in origin.')
+    for allow in (False, True):
+        script = [{'toolCall': {'id': 'managed-consult', 'name': 'agent_cat_council',
+                                'arguments': {'question': QUESTION}}}, {'text': 'done'}]
+        before = set((root / 'state/councils').iterdir())
+        with Pi(root, f'model-{allow}', script, allow, entry=entry) as session:
+            session.state()
+            session.command('prompt', message='Consult the configured fixture panel.')
+            session.until(lambda e: e.get('type') == 'agent_end')
+            results = [m for m in session.command('get_messages')['messages']
+                       if m.get('role') == 'toolResult' and m.get('toolCallId') == 'managed-consult']
+            assert session.allow is None and len(results) == 1
+            assert bool(results[0].get('isError')) != allow
+            assert len(set((root / 'state/councils').iterdir()) - before) == int(allow)
+            if allow:
+                session.notice(nonce)
+                assert nonce not in json.dumps(results[0]), 'decision persisted in managed tool result'
+    print('Pi RPC managed consult fixture: command and question-only tool share exact routed review; decline launches nothing.')
 
 
 if __name__ == "__main__":
