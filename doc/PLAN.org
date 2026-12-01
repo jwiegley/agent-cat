@@ -9237,7 +9237,7 @@ Acceptance: the entry describes the visible key outcome. As the refocus note req
 :LABELS:   []
 :ISSUE_TYPE: task
 :CREATED:  [2026-11-30 Mon 15:06]
-:MODIFIED: [2026-12-01 Tue 11:11]
+:MODIFIED: [2026-12-01 Tue 11:39]
 :CREATED_BY: johnw
 :FINISHED: [2026-12-01 Tue 11:11]
 :CLOSE_REASON: Verified origin-session delivery and peer isolation with deterministic fixtures; live scripted caller extracted the verified result count and matched origin notifications. Node host matrix remains tracked as acat-77cy.
@@ -9250,7 +9250,7 @@ Retain private operator display by default. Prove the opt-in verified result pat
 
 ** Notes
 
-Refocus 2026-12-01T19:03Z: approved live new-workflow run returned a verified receipt; scripted caller extracted the requested count from hydrated context and same-session retrieval matched display. Earlier fixtures prove session isolation. Node host matrix remains red; no additional hardening requested. Next refocus by 20:03Z.
+Completed: deterministic fixtures prove receipt-bound origin delivery and peer isolation. The approved live scripted caller extracted data from the hydrated result and origin-session retrieval matched display. Supported Node host-matrix verification remains tracked in acat-77cy.
 
 ** Comments
 

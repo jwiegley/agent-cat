@@ -250,7 +250,8 @@ export function registerCouncil(pi: ExtensionAPI): void {
           `Batch client: ${executable}`, `Recipient: ${recipient} in this Pi session`,
           mode === "fixture" ? "Offline fixture; zero provider calls. One answer per seat; synthesis only with two valid opinions. No fallback." :
             `Bounded provider run: at most ${request.seats.length + 1} guarded generations, 15000 output tokens each, temperature 0.2, 120 seconds per stage; no retries or fallback. Synthesis only with two valid opinions.`,
-          ...(mode === "bounded" ? [`Parent Pi registry metadata only (not a credential or availability check): ${canonicalJson(observations)}`] : []),
+          ...(mode === "bounded" ? ["Pi host startup authentication checks are outside the guarded stages and may already have run.",
+            `Parent Pi registry metadata only (not a credential or availability check): ${canonicalJson(observations)}`] : []),
           ...(mode === "bounded" && hasClaude ? ["Claude Code runs auth status and may contact auth services or refresh its own login outside the guarded inference relay. Separate explicit authorization follows."] : []),
           `Explicit work-roster exclusions: ${excluded.length ? excluded.join(", ") : "none"}`,
           "The operator sees the result here. Only the receipt is stored in the Pi entry; the next model context can read the decision.", frozen,

@@ -46,6 +46,7 @@ class GatedPi(Pi):
                 assert [route['modelId'] for route in review['seatRoutes']] == SEATS
                 assert review['synthesisRoute']['modelId'] == SEATS[1]
                 assert 'Claude Code runs auth status' in message and 'outside the guarded inference relay' in message and 'fixture-not-a-key' not in message
+                assert 'Pi host startup authentication checks are outside the guarded stages' in message
                 self.send(type='extension_ui_response', id=event['id'], confirmed=self.accept_review)
             elif title == 'Authorize possible Claude Code credential refresh?':
                 assert self.accept_review and 'Declining launches nothing' in message and 'not an OS network sandbox' in message

@@ -39,6 +39,8 @@ class SyntheticPi(Pi):
                      review.get('maxOutputTokens') == 15000 and review.get('temperature') == .2 and
                      review.get('retries') == 0 and review.get('claudeMayRefreshCredential') is False and
                      review.get('credentialEnvNames') == {'google-p': ['FAKE_KEY']} and
+                     ('Pi host startup authentication checks are outside the guarded stages '
+                      'and may already have run.') in message and
                      'fixture-not-a-key' not in message)
             self.send(type='extension_ui_response', id=event['id'], confirmed=bool(exact))
             assert exact, 'synthetic approval review differed'
