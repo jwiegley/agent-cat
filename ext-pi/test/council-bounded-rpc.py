@@ -49,6 +49,7 @@ class GatedPi(Pi):
                 self.send(type='extension_ui_response', id=event['id'], confirmed=self.accept_review)
             elif title == 'Authorize possible Claude Code credential refresh?':
                 assert self.accept_review and 'Declining launches nothing' in message and 'not an OS network sandbox' in message
+                assert 'Pi host startup authentication checks are outside that guard' in message
                 self.send(type='extension_ui_response', id=event['id'], confirmed=False)
             else:
                 self.send(type='extension_ui_response', id=event['id'], confirmed=False)

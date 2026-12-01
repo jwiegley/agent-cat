@@ -257,7 +257,7 @@ export function registerCouncil(pi: ExtensionAPI): void {
         ].join("\n"))) return refusal("Council declined. Nothing launched.");
         if (!active()) return refusal("Council session changed. Nothing launched.");
         if (mode === "bounded" && hasClaude && !await ctx.ui.confirm("Authorize possible Claude Code credential refresh?",
-          "The selected Claude Code CLI runs an auth-status check and may contact auth services, refresh or update its own login or keychain outside the guarded inference relay. The relay bounds model requests, but the CLI is not an OS network sandbox. Pi's auth store remains read-only. Declining launches nothing.")) {
+          "The selected Claude Code CLI runs an auth-status check and may contact auth services, refresh or update its own login or keychain outside the guarded inference relay. The relay bounds model requests, but the CLI is not an OS network sandbox. Guarded stages use read-only Pi auth; Pi host startup authentication checks are outside that guard. Declining launches nothing.")) {
           return refusal("Claude Code credential refresh authorization declined. Nothing launched.");
         }
         if (!active() || await fileHash(executable) !== batchSha256 || (mode === "bounded" &&
