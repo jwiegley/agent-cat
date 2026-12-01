@@ -36,8 +36,9 @@ def dump(path, value):
 
 
 class Pi:
-    def __init__(self, root, name, script, allow=None, fork=None):
+    def __init__(self, root, name, script, allow=None, fork=None, excluded=None):
         self.allow = allow
+        self.excluded = excluded or []
         self.events = []
         self.q = queue.Queue()
         self.deadline = time.monotonic() + 90
@@ -59,6 +60,8 @@ class Pi:
                "AGENT_CAT_COUNCIL_BATCH": required_path("AGENT_CAT_COUNCIL_BATCH"), "WF_COUNCIL_MODE": "fixture",
                "WF_COUNCIL_ROSTER": str(root / "roster.json"), "WF_COUNCIL_FIXTURE_TABLE": str(root / "cases.json"),
                "WF_COUNCIL_RUNNER": required_path("WF_COUNCIL_RUNNER"), "PYTHONDONTWRITEBYTECODE": "1", "PI_TELEMETRY": "0"}
+        if excluded is not None:
+            env["WF_COUNCIL_EXCLUSIONS"] = json.dumps(excluded)
         self.p = subprocess.Popen([required_path("COUNCIL_TEST_NODE"), required_path("COUNCIL_TEST_PI_CLI"),
             "--mode", "rpc", "--offline", *sessions, "--approve", "--no-context-files",
             "--no-builtin-tools", "--tools", "agent_cat_council,agent_cat_workflow",
@@ -97,6 +100,8 @@ class Pi:
                 text = event.get("message", "")
                 review = json.loads(text.rsplit("\n", 1)[-1]) if event.get("title") == "Run this council and return its verified decision?" else {}
                 exact = (review.get("request") == REQUEST and review.get("mode") == "fixture"
+                       and review.get("excluded") == self.excluded
+                       and f'Explicit work-roster exclusions: {", ".join(self.excluded) if self.excluded else "none"}' in text
                        and review.get("providerCalls") == 0 and review.get("alternateRoutes") == []
                        and review.get("maxSeatRuns") == len(SEATS) and review.get("maxSynthesisRuns") == 1
                        and review.get("generationLimitPerStage") == 1 and review.get("quorum") == 2
@@ -135,11 +140,12 @@ class Pi:
         return self.until(lambda e: e.get("method") == "notify" and needle in e.get("message", ""), start)
 
 
-def fixture(root, recommendation):
+def fixture(root, recommendation, excluded=None):
     """Write only synthetic policy and replies, without launching a process."""
+    full = SEATS + (excluded or [])
     dump(root / "roster.json", {"version": 2, "local": {"providers": []}, "scopes": {"work": {"levels": {"super": {"role": "work-super"}}}},
-                              "roles": [{"name": "work-super", "models": SEATS}],
-                              "accounts": {m.split("/")[0]: {"scope": "work"} for m in SEATS}})
+                              "roles": [{"name": "work-super", "models": full}],
+                              "accounts": {m.split("/")[0]: {"scope": "work"} for m in full}})
     dump(root / "cases.json", {"version": 1, "seats": {
         m: {"reply": {"position": f"Use integer milliseconds in {key}.", "reasons": ["Make the unit explicit."],
                       "caveats": ["Check that the integer is nonnegative."]}}
@@ -226,13 +232,52 @@ def check(root):
           "model change revoked access; declined review launched nothing. Zero provider calls.")
 
 
+def check_exclusion(root):
+    root.mkdir()
+    excluded = ["factory-p/fixture"]
+    fixture(root, "fixture decision", excluded)
+    script = [{"toolCall": {"id": "waiver", "name": "agent_cat_council", "arguments": REQUEST}},
+              {"toolCall": {"id": "waiver-consumer", "name": "agent_cat_workflow", "arguments": {"action": "status"},
+                            "fromResult": {"runId": "Explicit work-roster exclusions: (factory-p/fixture)"}}},
+              {"text": "fixture done"}]
+    # The same shortened request fails if the host did not explicitly opt in.
+    with Pi(root, "no-waiver", [script[0], {"text": "fixture done"}]) as denied:
+        denied.state()
+        denied.command("prompt", message="Request the shortened offline panel.")
+        denied.until(lambda e: e.get("type") == "agent_end")
+        results = [m for m in denied.command("get_messages")["messages"] if m.get("toolName") == "agent_cat_council"]
+        assert len(results) == 1 and results[0].get("isError")
+        assert not (root / "state/councils").exists(), "missing exclusion launched a batch"
+    with Pi(root, "waiver", script, allow=True, excluded=excluded) as allowed:
+        allowed.state()
+        allowed.command("prompt", message="Review the explicitly excluded fixture seat.")
+        allowed.until(lambda e: e.get("type") == "agent_end")
+        messages = allowed.command("get_messages")["messages"]
+        results = [m for m in messages if m.get("toolName") == "agent_cat_council"]
+        assert any(b.get("id") == "waiver-consumer" and b.get("arguments", {}).get("runId") == excluded[0]
+                   for m in messages if m.get("role") == "assistant" and isinstance(m.get("content"), list)
+                   for b in m["content"]), "origin model did not receive the explicit exclusion"
+        assert len(results) == 1 and not results[0].get("isError") and allowed.allow is None
+        run = root / "state/councils" / results[0]["details"]["runId"]
+        review = json.loads((run / "review.json").read_text())
+        original = json.loads((run / "policy.json").read_text())
+        assert review["excluded"] == excluded and original["roles"][0]["models"] == SEATS + excluded
+        value = json.loads((run / "runtime/result.json").read_text())["result"]["value"]
+        assert (value["requested"], value["valid"]) == (3, 2)
+        assert [s["modelId"] for s in value["seats"]] == SEATS
+        allowed.notice("fixture decision")
+    print("Pi RPC fixture: absent exclusion refused; exact exclusion approved, bound to original policy, and read by origin model.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prepare", type=Path, metavar="NEW_DIR", help="write a TUI fixture only; never run Pi")
     args = parser.parse_args()
     if args.prepare is None:
         with tempfile.TemporaryDirectory(prefix="council-pi-test-") as scratch:
-            check(Path(scratch).resolve())
+            root = Path(scratch).resolve()
+            check(root)
+            check_exclusion(root / "waiver-test")
     else:
         args.prepare.mkdir(mode=0o700, exist_ok=False)
         fixture(args.prepare, "Use elapsed_ms. Test that its JSON value is a nonnegative integer.")
