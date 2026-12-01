@@ -125,8 +125,32 @@ function reference(reply: unknown, runId: string): ResultRef {
 
 /** Opt-in reviewed batches. Normal local runs and manager results retain their existing visibility. */
 export type ConsultScopeReader = (ctx: ExtensionContext) => { kind: string; scope?: ConsultScope };
-export function registerCouncil(pi: ExtensionAPI, sessionScope?: ConsultScopeReader) {
-  const configured = process.env.AGENT_CAT_COUNCIL_BATCH;
+export type ConsultHost = Readonly<{
+  batch: string;
+  runner: string;
+  roster: string;
+} & ({ mode: "fixture"; fixtureTable: string } | {
+  mode: "bounded"; node: string; piPackage: string; adapter: string;
+  home: string; agentDir: string; claudeCommand: string;
+})>;
+
+function hostSettings(host: ConsultHost): NodeJS.ProcessEnv {
+  return {
+    AGENT_CAT_COUNCIL_BATCH: host.batch, WF_COUNCIL_MODE: host.mode,
+    WF_COUNCIL_RUNNER: host.runner, WF_COUNCIL_ROSTER: host.roster,
+    WF_COUNCIL_EXCLUSIONS: "[]", WF_COUNCIL_CREDENTIAL_ENV: "{}",
+    ...(host.mode === "fixture" ? { WF_COUNCIL_FIXTURE_TABLE: host.fixtureTable } : {
+      WF_COUNCIL_PI_NODE: host.node, WF_COUNCIL_PI_PACKAGE: host.piPackage, WF_COUNCIL_PI_ADAPTER: host.adapter,
+      WF_COUNCIL_PI_HOME: host.home, WF_COUNCIL_PI_AGENT_DIR: host.agentDir, WF_COUNCIL_CLAUDE_COMMAND: host.claudeCommand,
+    }),
+  };
+}
+
+export function registerCouncil(pi: ExtensionAPI, sessionScope?: ConsultScopeReader, host?: ConsultHost) {
+  // Only the standalone, explicit-roster prototype opts in through the environment.
+  if (Boolean(sessionScope) !== Boolean(host)) return;
+  const settings = host ? hostSettings(host) : process.env;
+  const configured = settings.AGENT_CAT_COUNCIL_BATCH;
   if (!configured) return;
   let session: string | undefined;
   let lifetime = new AbortController();
@@ -178,19 +202,19 @@ export function registerCouncil(pi: ExtensionAPI, sessionScope?: ConsultScopeRea
       if (!active() || !ctx.hasUI || !recipient) return refusal("Council needs its initiating model, a trusted session and interactive approval.");
       let phase = "preflight";
       try {
-        const mode = process.env.WF_COUNCIL_MODE;
+        const mode = settings.WF_COUNCIL_MODE;
         if (!isAbsolute(configured) || (mode !== "fixture" && mode !== "bounded")) return refusal("An explicit host council mode is required.");
         const executable = await realpath(configured);
         const batchSha256 = await fileHash(executable);
         const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, WF_COUNCIL_MODE: mode, PYTHONDONTWRITEBYTECODE: "1" };
         for (const key of ["WF_COUNCIL_RUNNER", "WF_COUNCIL_ROSTER", "WF_COUNCIL_FIXTURE_TABLE", "WF_COUNCIL_EXCLUSIONS",
           "WF_COUNCIL_PI_NODE", "WF_COUNCIL_PI_PACKAGE", "WF_COUNCIL_PI_ADAPTER", "WF_COUNCIL_PI_HOME",
-          "WF_COUNCIL_PI_AGENT_DIR", "WF_COUNCIL_CLAUDE_COMMAND", "WF_COUNCIL_CREDENTIAL_ENV"]) env[key] = process.env[key];
-        const names = mode === "bounded" ? credentialNames(process.env.WF_COUNCIL_CREDENTIAL_ENV ?? "{}") : {};
+          "WF_COUNCIL_PI_AGENT_DIR", "WF_COUNCIL_CLAUDE_COMMAND", "WF_COUNCIL_CREDENTIAL_ENV"]) env[key] = settings[key];
+        const names = mode === "bounded" ? credentialNames(settings.WF_COUNCIL_CREDENTIAL_ENV ?? "{}") : {};
         const providers = new Set([...request.seats, request.synthesizer].map(id => id.split("/")[0]));
         if (Object.keys(names).some(id => !providers.has(id))) return refusal("Invalid credential environment map. Nothing launched.");
         for (const group of Object.values(names)) for (const name of group) env[name] = process.env[name];
-        const excluded: unknown = JSON.parse(process.env.WF_COUNCIL_EXCLUSIONS ?? "[]");
+        const excluded: unknown = JSON.parse(settings.WF_COUNCIL_EXCLUSIONS ?? "[]");
         if (!Array.isArray(excluded) || !excluded.every(x => typeof x === "string") || new Set(excluded).size !== excluded.length ||
             (excluded.length > 0 && request.scope !== "work") ||
             excluded.some(id => request.seats.some(seat => seat.split("/")[0] === id.split("/")[0]) ||
@@ -292,7 +316,7 @@ export function registerCouncil(pi: ExtensionAPI, sessionScope?: ConsultScopeRea
   // In a managed session the caller supplies only the question. Both entry
   // points resolve and recheck the same session-owned routing policy.
   const managed = async (question: string, ctx: ExtensionContext, callId: string, signal?: AbortSignal) => {
-    const tablePath = process.env.WF_COUNCIL_ROSTER;
+    const tablePath = settings.WF_COUNCIL_ROSTER;
     if (!sessionScope || !tablePath || !isAbsolute(tablePath)) return refusal("Managed consult routing is unavailable. Nothing launched.");
     if (!ctx.isProjectTrusted() || !ctx.hasUI) return refusal("Consult requires a trusted interactive session.");
     const origin = lifetime;
@@ -311,7 +335,7 @@ export function registerCouncil(pi: ExtensionAPI, sessionScope?: ConsultScopeRea
     try {
       const scope = scopeNow();
       if (!scope || origin !== lifetime || recipient !== recipientOf(ctx)) return refusal("Consult scope or session unavailable. Nothing launched.");
-      const exclusions: unknown = JSON.parse(process.env.WF_COUNCIL_EXCLUSIONS ?? "[]");
+      const exclusions: unknown = JSON.parse(settings.WF_COUNCIL_EXCLUSIONS ?? "[]");
       if (!Array.isArray(exclusions) || exclusions.length) return refusal("Managed consult does not permit roster exclusions.");
       const request = consultRoute(table, scope, question);
       return await run(callId, request, signal, ctx, () => scopeNow() === scope);

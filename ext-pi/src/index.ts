@@ -25,10 +25,10 @@ import type { ClientMode, ControlAckSnapshot, RoutingInspection, RunnerConfig, R
  * Options of the extension that Pi does not give. `manager` holds the
  * session options of service mode, for example a test transport.
  */
-export type ExtensionHooks = { readonly manager?: SessionOptions; readonly consultScope?: import("./council.ts").ConsultScopeReader };
+export type ExtensionHooks = { readonly manager?: SessionOptions; readonly consultHost?: import("./council.ts").ConsultHost; readonly consultScope?: import("./council.ts").ConsultScopeReader };
 
 export default function agentCatExtension(pi: ExtensionAPI, hooks: ExtensionHooks = {}): void {
-  const consult = registerCouncil(pi, hooks.consultScope);
+  const consult = registerCouncil(pi, hooks.consultScope, hooks.consultHost);
   const supervisor = new RunSupervisor();
   const preparations = new Set<AbortController>();
   let lastContext: ExtensionContext | undefined;

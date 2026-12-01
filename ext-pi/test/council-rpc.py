@@ -64,6 +64,9 @@ class Pi:
                "WF_COUNCIL_RUNNER": required_path("WF_COUNCIL_RUNNER"), "PYTHONDONTWRITEBYTECODE": "1", "PI_TELEMETRY": "0"}
         if excluded is not None:
             env["WF_COUNCIL_EXCLUSIONS"] = json.dumps(excluded)
+        # Managed sessions get consult configuration from their entry, never from process defaults.
+        if entry is not None:
+            env = {k: v for k, v in env.items() if k != 'AGENT_CAT_COUNCIL_BATCH' and not k.startswith('WF_COUNCIL_')}
         if extra_env:
             env.update(extra_env)
         self.p = subprocess.Popen([required_path("COUNCIL_TEST_NODE"), required_path("COUNCIL_TEST_PI_CLI"),
@@ -279,8 +282,12 @@ def check_consult(root):
     nonce = uuid.uuid4().hex
     fixture(root, nonce)
     entry = root / 'managed-consult.ts'
+    host = dict(mode='fixture', batch=required_path('AGENT_CAT_COUNCIL_BATCH'),
+                runner=required_path('WF_COUNCIL_RUNNER'), roster=str(root / 'roster.json'),
+                fixtureTable=str(root / 'cases.json'))
     entry.write_text('import extension from ' + json.dumps(str(HERE / 'src/index.ts')) + ';\n'
-                     'export default pi => extension(pi, {consultScope: () => ({kind:"ok",scope:"work"})});\n')
+                     'export default pi => extension(pi, {consultScope: () => ({kind:"ok",scope:"work"}), '
+                     'consultHost:' + json.dumps(host) + '});\n')
     for allow in (False, True):
         with Pi(root, f'command-{allow}', [], allow, entry=entry) as session:
             session.state()

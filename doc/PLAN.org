@@ -17901,7 +17901,7 @@ Source: fess audit /Users/johnw/Products/agent-cat-workflow-manager/implementati
 :LABELS:   []
 :ISSUE_TYPE: feature
 :CREATED:  [2026-12-01 Tue 12:37]
-:MODIFIED: [2026-12-01 Tue 13:44]
+:MODIFIED: [2026-12-01 Tue 14:16]
 :CREATED_BY: johnw
 :SOURCE_REPO: agent-cat
 :SOURCE_REPO_PATH: /Users/johnw/src/.worktrees/scoped-council/agent-cat
@@ -17912,7 +17912,7 @@ First SUPER seat synthesizes. Keep unsupported seats visible, uncalled, in denom
 
 ** Notes
 
-Managed model-initiated consults now take only a question and share the slash command route and review. Typecheck and synthetic RPC tests passed, including receipt-only model result and decline with zero launches. Refocus: first command publication and fresh-session proof remain next, before /consult progress. No further push, activation, or live test approved.
+Refocus 2026-12-01T22:16Z; next 2026-12-01T23:16Z. Instance-only settings for managed consult. Typecheck and synthetic RPC tests passed without council configuration in the host environment. Next: pin, wire and verify the Hera entry before asking about activation. No additional push or live call approved.
 
 * DONE [#D] A stale mutation anchor stops the policies gate only when its audit runs
 :PROPERTIES:
