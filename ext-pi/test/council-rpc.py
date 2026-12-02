@@ -277,6 +277,17 @@ def check_exclusion(root):
     print("Pi RPC fixture: absent exclusion refused; exact exclusion approved, bound to original policy, and read by origin model.")
 
 
+def assert_consult_preview(notice, nonce):
+    message = notice["message"]
+    expected = [
+        f"Decision: {nonce}", "Participation: 2/3 valid opinions.",
+        f"  {SEATS[0]} — answered", f"  {SEATS[1]} — answered",
+        f"  {SEATS[2]} — unavailable", f"Synthesizer: {SEATS[0]} — answered",
+    ]
+    assert message.splitlines()[:len(expected)] == expected, "missing ordered decision and participation preview"
+    assert message[len("\n".join(expected)):].startswith("\n\nagent-cat "), "verified artifact detail must follow preview"
+
+
 def check_consult(root):
     root.mkdir()
     nonce = uuid.uuid4().hex
@@ -292,7 +303,9 @@ def check_consult(root):
         with Pi(root, f'command-{allow}', [], allow, entry=entry) as session:
             session.state()
             session.command('prompt', message='/wf consult ' + QUESTION)
-            session.notice(nonce if allow else 'declined')
+            notice = session.notice(nonce if allow else 'declined')
+            if allow:
+                assert_consult_preview(notice, nonce)
             assert session.allow is None
             batches = list((root / 'state/councils').glob('*'))
             assert len(batches) == int(allow), 'expected exactly one reviewed batch or none on decline'
@@ -314,7 +327,7 @@ def check_consult(root):
             assert bool(results[0].get('isError')) != allow
             assert len(set((root / 'state/councils').iterdir()) - before) == int(allow)
             if allow:
-                session.notice(nonce)
+                assert_consult_preview(session.notice(nonce), nonce)
                 assert nonce not in json.dumps(results[0]), 'decision persisted in managed tool result'
     print('Pi RPC managed consult fixture: command and question-only tool share exact routed review; decline launches nothing.')
 

@@ -9,6 +9,7 @@ import { Type } from "typebox";
 import { canonicalJson } from "./catalogue.ts";
 import { stateDirectory } from "./config.ts";
 import { formatLocalResult } from "./local-result.ts";
+import { councilSummary } from "./council-display.ts";
 import { assertLocalStateRoot } from "./root-role.ts";
 import { readVerifiedResult } from "./supervisor.ts";
 import type { ResultRef } from "./types.ts";
@@ -302,7 +303,7 @@ export function registerCouncil(pi: ExtensionAPI, sessionScope?: ConsultScopeRea
         }
         if (!active()) return refusal("Council destination changed. No result returned.");
         const marker = `Council receipt ${runId} (SHA-256 ${ref.sha256}).`;
-        const display = formatLocalResult({ runId, workflow: "scoped-council", reference: ref, result: { code: result.code, text: result.valueJson } });
+        const display = councilSummary(v) + "\n\n" + formatLocalResult({ runId, workflow: "scoped-council", reference: ref, result: { code: result.code, text: result.valueJson } });
         const oldest = returns.keys().next().value;
         if (returns.size >= 16 && oldest) returns.delete(oldest);
         returns.set(runId, { runId, sha256: ref.sha256, callId, recipient, marker, json: result.valueJson, display, excluded });
