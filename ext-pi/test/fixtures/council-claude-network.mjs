@@ -54,3 +54,15 @@ https.request = (options, callback) => {
 syncBuiltinESMExports();
 globalThis.fetch = async () => { throw new Error('External fetch forbidden'); };
 globalThis.WebSocket = class { constructor() { throw new Error('WebSocket forbidden'); } };
+if (process.env.COUNCIL_TEST_REFRESH_TRACE) {
+  const { ModelRuntime } = await import(process.env.PI_PACKAGE_DIR + '/dist/core/model-runtime.js');
+  const refresh = ModelRuntime.prototype.refresh;
+  ModelRuntime.prototype.refresh = async function (options) {
+    const selected = options?.allowNetwork === false && options.providers?.length === 1 &&
+      options.providers[0] === 'claude-code-p';
+    appendFileSync(process.env.COUNCIL_TEST_REFRESH_TRACE, selected ? 'selected:start\n' : 'unexpected:start\n');
+    const result = await refresh.call(this, options);
+    appendFileSync(process.env.COUNCIL_TEST_REFRESH_TRACE, selected ? 'selected:end\n' : 'unexpected:end\n');
+    return result;
+  };
+}

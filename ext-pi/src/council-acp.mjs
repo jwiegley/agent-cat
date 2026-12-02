@@ -136,10 +136,30 @@ export async function openCouncilTarget(codingAgent, expected, piPackage) {
       };
       TurnRelay.prototype.beginTurn = guardedBeginTurn;
       restore = () => { if (TurnRelay.prototype.beginTurn === guardedBeginTurn) TurnRelay.prototype.beginTurn = beginTurn; };
-      runtime.registerNativeProvider(createClaudeCodeProvider());
+      // Pinned Pi starts an unawaited full refresh at the end of synchronous
+      // native registration. A second refresh can cancel cache restoration for
+      // this account. Narrow the registration request on this private instance
+      // and wait for that same request instead of starting a competing one.
+      const refresh = runtime.refresh;
+      let pending;
+      if (Object.hasOwn(runtime, 'refresh')) throw new Error('Unexpected Pi refresh contract.');
+      runtime.refresh = options => {
+        if (pending || options?.allowNetwork !== false || Object.keys(options).length !== 1) {
+          throw new Error('Unexpected Pi registration refresh.');
+        }
+        pending = refresh.call(runtime, { allowNetwork: false, providers: [expected.provider] });
+        return pending;
+      };
+      try {
+        runtime.registerNativeProvider(createClaudeCodeProvider());
+      } finally {
+        delete runtime.refresh;
+        if (pending) await pending;
+      }
+      if (!pending) throw new Error('Missing Pi registration refresh.');
+    } else {
+      await runtime.refresh({ allowNetwork: false, providers: [expected.provider] });
     }
-    // Restore only locally cached catalogue metadata; never run provider discovery here.
-    await runtime.refresh({ allowNetwork: false, providers: [expected.provider] });
     if (containsCommand(runtime.getPhysicalModel(expected.provider, expected.id)?.headers, isCommandConfigValue)) {
       throw new Error('Command-valued model headers are not allowed.');
     }

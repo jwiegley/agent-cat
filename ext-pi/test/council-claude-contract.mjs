@@ -31,6 +31,7 @@ await writeFile(join(agent, 'models-store.json'), JSON.stringify({ 'claude-code-
 const env = { PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: root, PI_CODING_AGENT_DIR: agent,
   PI_PACKAGE_DIR: pi, PI_OFFLINE: '1', PI_TELEMETRY: '0', LANG: 'en_US.UTF-8',
   PI_CLAUDE_CODE_COMMAND: resolve('test/fixtures/council-claude-faux.mjs'), COUNCIL_TEST_TRACE: trace, COUNCIL_TEST_CLAUDE_REPEAT: process.env.COUNCIL_TEST_CLAUDE_REPEAT ?? '0',
+  COUNCIL_TEST_REFRESH_TRACE: join(root, 'refresh-trace'),
   COUNCIL_TEST_CLAUDE_BAD: process.env.COUNCIL_TEST_CLAUDE_BAD ?? '',
   COUNCIL_TEST_CLAUDE_HOLD: (process.env.COUNCIL_TEST_CLAUDE_EOF === '1' || process.env.COUNCIL_TEST_CLAUDE_CANCEL === '1')
     ? '1' : (process.env.COUNCIL_TEST_CLAUDE_HOLD ?? '0'),
@@ -62,6 +63,8 @@ try {
   assert.equal((await request('initialize', { protocolVersion: 1 })).result.protocolVersion, 1);
   const created = await request('session/new', { cwd: root, mcpServers: [] });
   assert.ok(created.result, 'cached exact synthetic model must be available');
+  assert.equal(await readFile(env.COUNCIL_TEST_REFRESH_TRACE, 'utf8'), 'selected:start\nselected:end\n',
+    'session/new must await exactly one offline refresh of the selected account');
   const firstSid = created.result.sessionId;
   const reopened = await request('session/new', { cwd: root, mcpServers: [] });
   assert.ok(reopened.result && reopened.result.sessionId !== firstSid, 'reopening must restore the prior relay guard');
