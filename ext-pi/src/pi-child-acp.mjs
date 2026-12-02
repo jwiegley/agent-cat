@@ -16,8 +16,12 @@ if (process.env.AGENT_CAT_COUNCIL_EXPECTED !== undefined) {
       selected: false, consumed: false };
   } catch { throw new Error("Invalid host council target."); }
 }
-const failureText = failure => council ? "Bounded council stage refused." :
-  (failure instanceof Error ? failure.message : String(failure));
+const { councilFailureCode } = council ? await import("./council-model.mjs") : {};
+const failureText = failure => {
+  if (!council) return failure instanceof Error ? failure.message : String(failure);
+  const code = councilFailureCode(failure);
+  return code ? `Bounded council stage refused (${code}).` : "Bounded council stage refused.";
+};
 
 let session;
 let sessionId;

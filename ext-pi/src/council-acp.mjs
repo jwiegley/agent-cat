@@ -60,7 +60,12 @@ export async function createReadOnlyCouncilRuntime(codingAgent, piPackage, provi
   if (!isAbsolute(agentDir)) throw new Error('Pi agent directory required.');
   const { ReadOnlyAuthStorage } = await import(pathToFileURL(join(piPackage, 'dist/core/auth-storage.js')).href);
   const { isCommandConfigValue } = await import(pathToFileURL(join(piPackage, 'dist/core/resolve-config-value.js')).href);
+  let refusedModifications = 0;
   class CouncilAuthStorage extends ReadOnlyAuthStorage {
+    async modify(...args) {
+      refusedModifications++;
+      return super.modify(...args);
+    }
     async read(provider, options) {
       const credential = await super.read(provider, options);
       if (credential?.type === 'api_key' && typeof credential.key === 'string' && isCommandConfigValue(credential.key)) {
@@ -85,12 +90,12 @@ export async function createReadOnlyCouncilRuntime(codingAgent, piPackage, provi
       throw new Error('Command-valued council configuration is not allowed.');
     }
   }
-  return { runtime, isCommandConfigValue };
+  return { runtime, isCommandConfigValue, refusedWrites: () => refusedModifications };
 }
 
 export async function openCouncilTarget(codingAgent, expected, piPackage) {
   const secrets = knownCredentialValues();
-  const { runtime, isCommandConfigValue } = await createReadOnlyCouncilRuntime(codingAgent, piPackage, [expected.provider]);
+  const { runtime, isCommandConfigValue, refusedWrites } = await createReadOnlyCouncilRuntime(codingAgent, piPackage, [expected.provider]);
   let restore = () => {};
   try {
     if (expected.api === 'claude-code-stream-json') {
@@ -163,7 +168,7 @@ export async function openCouncilTarget(codingAgent, expected, piPackage) {
     if (containsCommand(runtime.getPhysicalModel(expected.provider, expected.id)?.headers, isCommandConfigValue)) {
       throw new Error('Command-valued model headers are not allowed.');
     }
-    return { consult: boundedCouncilConsultation(runtime, expected, globalThis.fetch, secrets),
+    return { consult: boundedCouncilConsultation(runtime, expected, globalThis.fetch, secrets, refusedWrites),
       close: async () => { try { await runtime.settleCredentialWrites(); } finally { restore(); } } };
   } catch (error) {
     restore();

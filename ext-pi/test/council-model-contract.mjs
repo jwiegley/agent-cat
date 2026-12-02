@@ -1,7 +1,7 @@
 // Deterministic contract of one bounded consultation. No provider or key is used.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boundedCouncilConsultation } from '../src/council-model.mjs';
+import { boundedCouncilConsultation, councilFailureCode } from '../src/council-model.mjs';
 
 const routes = [
   { provider: 'openai-codex-p', id: 'gpt-6.2-astra', api: 'openai-codex-responses',
@@ -260,4 +260,22 @@ test('request and init headers are both protected, as are Claude environment sec
   }));
   await assert.rejects(boundedCouncilConsultation(claude.runtime, claude.expected, claude.fetch,
     new Set(['fixture-claude-env-secret']))('fixture'), /unverifiable/);
+});
+
+test('provider refusal exposes only fixed diagnostic metadata', async () => {
+  const route = routes[0];
+  for (const status of [401, 429, 503]) {
+    const fixture = setup(route, async (model, _context, options) => {
+      await options.onPayload(payloadFor(route), model);
+      await options.fetch(route.url, { method: 'POST' });
+      throw new Error('fixture-private-provider-detail');
+    });
+    const consult = boundedCouncilConsultation(fixture.runtime, fixture.expected,
+      async () => new Response('fixture-private-body', { status }));
+    await assert.rejects(consult('fixture'), error => {
+      assert.equal(councilFailureCode(error), status === 503 ? 'http-error' : `http-${status}`);
+      assert.equal(error.message, 'Council provider failed or returned unverifiable data.');
+      return true;
+    });
+  }
 });

@@ -42,7 +42,7 @@ function validPayload(payload, expected) {
 }
 
 /** One fresh, physical model consultation. Provider errors and headers never escape. */
-export function boundedCouncilConsultation(runtime, expected, fetchImpl = globalThis.fetch, knownSecrets = new Set()) {
+export function boundedCouncilConsultation(runtime, expected, fetchImpl = globalThis.fetch, knownSecrets = new Set(), refusedWrites = () => 0) {
   if (!runtime || typeof runtime.getPhysicalModel !== 'function' || typeof runtime.completeSimple !== 'function' ||
       !expected || typeof expected.provider !== 'string' || !expected.provider ||
       typeof expected.id !== 'string' || !expected.id || typeof expected.api !== 'string') {
@@ -73,6 +73,8 @@ export function boundedCouncilConsultation(runtime, expected, fetchImpl = global
       throw new Error('Invalid council prompt.');
     }
     let requests = 0, payloads = 0, violation = false;
+    let failure = expected.api === 'claude-code-stream-json' ? 'claude-provider-or-relay' : 'provider-before-guarded-fetch';
+    const writesBefore = refusedWrites();
     const secrets = knownSecrets;
     const timeout = AbortSignal.timeout(TIMEOUT_MS);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
@@ -103,7 +105,12 @@ export function boundedCouncilConsultation(runtime, expected, fetchImpl = global
       }
       requests += 1;
       const requestSignal = init.signal ? AbortSignal.any([combined, init.signal]) : combined;
-      return fetchImpl(input, { ...init, signal: requestSignal, redirect: 'error' });
+      failure = 'transport';
+      const response = await fetchImpl(input, { ...init, signal: requestSignal, redirect: 'error' });
+      failure = response?.ok === false
+        ? ([400, 401, 403, 404, 429].includes(response.status) ? 'http-' + response.status : 'http-error')
+        : 'response';
+      return response;
     };
     try {
       combined.throwIfAborted();
@@ -134,7 +141,13 @@ export function boundedCouncilConsultation(runtime, expected, fetchImpl = global
       if (!text.trim() || Buffer.byteLength(text) > LIMIT || [...secrets].some(secret => text.includes(secret))) throw new Error('Invalid council answer.');
       return text;
     } catch {
-      throw new Error('Council provider failed or returned unverifiable data.');
+      const error = new Error('Council provider failed or returned unverifiable data.');
+      if (failure === 'provider-before-guarded-fetch' && refusedWrites() > writesBefore) failure = 'credential-write-refused';
+      stageFailures.set(error, combined.aborted ? 'aborted' : violation ? 'guard-rejected' : failure);
+      throw error;
     }
   };
 }
+
+const stageFailures = new WeakMap();
+export const councilFailureCode = error => stageFailures.get(error);

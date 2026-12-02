@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openCouncilTarget } from '../src/council-acp.mjs';
+import { councilFailureCode } from '../src/council-model.mjs';
 
 const pi = process.env.COUNCIL_TEST_PI_PACKAGE;
 assert.ok(pi && isAbsolute(pi));
@@ -38,7 +39,7 @@ try {
   await assert.rejects(openCouncilTarget(coding, expected, pi), /Invalid council credential environment names/);
   delete process.env.AGENT_CAT_COUNCIL_SECRET_ENV_NAMES;
   const expired = await openCouncilTarget(coding, expected, pi);
-  await assert.rejects(expired.consult('synthetic fixture'), /unverifiable/);
+  await assert.rejects(expired.consult('synthetic fixture'), error => councilFailureCode(error) === 'credential-write-refused');
   await expired.close();
   assert.equal(fetches, 0, 'expired OAuth must not trigger refresh or model transport');
   assert.equal(sockets, 0);
@@ -50,7 +51,7 @@ try {
   } }), { mode: 0o600 });
   const validBefore = await digest();
   const valid = await openCouncilTarget(coding, expected, pi);
-  await assert.rejects(valid.consult('synthetic fixture'), /unverifiable/);
+  await assert.rejects(valid.consult('synthetic fixture'), error => councilFailureCode(error) === 'http-error');
   await valid.close();
   assert.equal(fetches, 1, 'valid synthetic OAuth must reach exactly one fake model request');
   assert.equal(sockets, 0);
@@ -59,7 +60,7 @@ try {
   const marker = join(root, 'unexpected-command');
   await writeFile(authPath, JSON.stringify({ 'openai-codex-p': { type: 'api_key', key: `!touch ${marker}` } }), { mode: 0o600 });
   const commandAuth = await openCouncilTarget(coding, expected, pi);
-  await assert.rejects(commandAuth.consult('synthetic fixture'), /unverifiable/);
+  await assert.rejects(commandAuth.consult('synthetic fixture'), error => councilFailureCode(error) === 'provider-before-guarded-fetch');
   await commandAuth.close();
   await assert.rejects(access(marker));
   assert.equal(fetches, 1, 'command credential must not reach transport');
