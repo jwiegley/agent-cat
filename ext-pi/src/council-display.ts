@@ -6,7 +6,7 @@ const record = (value: unknown): value is Record<string, unknown> =>
 function preview(text: string, limit: number): string {
   const points = Array.from(text.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim());
   const excerpt = points.slice(0, limit).join("");
-  if (!/[^\p{Default_Ignorable_Code_Point}\p{M}\s]/u.test(excerpt)) return "";
+  if (!/[^\p{Default_Ignorable_Code_Point}\p{M}\u2800\s]/u.test(excerpt)) return "";
   return points.length > limit ? excerpt + "…" : excerpt;
 }
 

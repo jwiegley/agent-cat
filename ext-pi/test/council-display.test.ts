@@ -38,7 +38,7 @@ describe("verified council operator preview", () => {
       "  fixture/model-0 — answered", "  fixture/model-1 — answered", "Synthesizer: fixture/model-0 — answered",
     ]);
   });
-  it.each(["\uFE0F", "\u202E", "\uFE0F".repeat(650)])("keeps participation for an invisible excerpt", recommendation => {
+  it.each(["\uFE0F", "\u202E", "\u2800", "\uFE0F".repeat(650)])("keeps participation for an invisible excerpt", recommendation => {
     expect(councilSummary({ ...partial, decisions: [{ recommendation }] }).split("\n")).toEqual([
       "Decision recorded; recommendation preview unavailable.", "Participation: 2/3 valid opinions.",
       "  fixture/model-0 — answered", "  fixture/model-1 — answered",
