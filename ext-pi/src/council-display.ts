@@ -5,7 +5,9 @@ const record = (value: unknown): value is Record<string, unknown> =>
 
 function preview(text: string, limit: number): string {
   const points = Array.from(text.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim());
-  return points.length <= limit ? points.join("") : points.slice(0, limit).join("") + "…";
+  const excerpt = points.slice(0, limit).join("");
+  if (!/[^\p{Default_Ignorable_Code_Point}\p{M}\s]/u.test(excerpt)) return "";
+  return points.length > limit ? excerpt + "…" : excerpt;
 }
 
 export function councilSummary(v: Record<string, unknown>): string {
@@ -29,8 +31,11 @@ export function councilSummary(v: Record<string, unknown>): string {
     outcome = `No decision: quorum met, but synthesis did not succeed (${v.synthesisStatus}).`;
   } else if (v.status === (answered === v.requested ? "complete" : "partial") && answered >= 2 &&
       v.synthesisStatus === "answered" && v.decisions.length === 1 && record(v.decisions[0]) &&
-      typeof v.decisions[0].recommendation === "string" && preview(v.decisions[0].recommendation, 1)) {
-    outcome = `Decision: ${preview(v.decisions[0].recommendation, 640)}`;
+      typeof v.decisions[0].recommendation === "string") {
+    const excerpt = preview(v.decisions[0].recommendation, 640);
+    outcome = excerpt
+      ? `Decision: ${excerpt}`
+      : "Decision recorded; recommendation preview unavailable.";
   } else return invalid;
   return [outcome, `Participation: ${answered}/${v.requested} valid opinions.`, ...seats,
     `Synthesizer: ${preview(v.synthesizer, 256)} — ${v.synthesisStatus}`].join("\n");

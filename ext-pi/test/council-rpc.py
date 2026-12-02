@@ -277,7 +277,7 @@ def check_exclusion(root):
     print("Pi RPC fixture: absent exclusion refused; exact exclusion approved, bound to original policy, and read by origin model.")
 
 
-def assert_consult_preview(notice, nonce):
+def assert_consult_preview(notice, nonce, batch):
     message = notice["message"]
     expected = [
         f"Decision: {nonce}", "Participation: 2/3 valid opinions.",
@@ -285,7 +285,15 @@ def assert_consult_preview(notice, nonce):
         f"  {SEATS[2]} — unavailable", f"Synthesizer: {SEATS[0]} — answered",
     ]
     assert message.splitlines()[:len(expected)] == expected, "missing ordered decision and participation preview"
-    assert message[len("\n".join(expected)):].startswith("\n\nagent-cat "), "verified artifact detail must follow preview"
+    suffix = message[len("\n".join(expected)):]
+    assert suffix.startswith("\n\n"), "verified detail must follow preview"
+    heading, separator, detail = suffix[2:].partition("\n\n")
+    assert separator and heading.splitlines()[0] == f"agent-cat {batch.name}: result of scoped-council"
+    artifact = (batch / "runtime/result.json").read_bytes()
+    digest = hashlib.sha256(artifact).hexdigest()
+    assert digest in heading, "wrong verification reference"
+    assert json.loads(detail) == json.loads(artifact)["result"]["value"], "missing or altered verified value"
+    return digest
 
 
 def check_consult(root):
@@ -304,12 +312,11 @@ def check_consult(root):
             session.state()
             session.command('prompt', message='/wf consult ' + QUESTION)
             notice = session.notice(nonce if allow else 'declined')
-            if allow:
-                assert_consult_preview(notice, nonce)
             assert session.allow is None
             batches = list((root / 'state/councils').glob('*'))
             assert len(batches) == int(allow), 'expected exactly one reviewed batch or none on decline'
             if allow:
+                assert_consult_preview(notice, nonce, batches[0])
                 value = json.loads((batches[0] / 'runtime/result.json').read_text())['result']['value']
                 assert (value['requested'], value['valid']) == (3, 2)
                 assert value['synthesizer'] == SEATS[0]
@@ -325,10 +332,15 @@ def check_consult(root):
                        if m.get('role') == 'toolResult' and m.get('toolCallId') == 'managed-consult']
             assert session.allow is None and len(results) == 1
             assert bool(results[0].get('isError')) != allow
-            assert len(set((root / 'state/councils').iterdir()) - before) == int(allow)
+            new_batches = set((root / 'state/councils').iterdir()) - before
+            assert len(new_batches) == int(allow)
             if allow:
-                assert_consult_preview(session.notice(nonce), nonce)
-                assert nonce not in json.dumps(results[0]), 'decision persisted in managed tool result'
+                batch, = new_batches
+                digest = assert_consult_preview(session.notice(nonce), nonce, batch)
+                receipt = results[0]
+                assert receipt['details'] == {'runId': batch.name, 'sha256': digest}
+                assert receipt['content'] == [{'type': 'text', 'text': f'Council receipt {batch.name} (SHA-256 {digest}).'}]
+                assert nonce not in json.dumps(receipt), 'decision persisted outside receipt content'
     print('Pi RPC managed consult fixture: command and question-only tool share exact routed review; decline launches nothing.')
 
 
