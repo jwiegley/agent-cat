@@ -1,3 +1,6 @@
+// The agent-cat extension for Pi. It starts the workflow engine, serves the
+// questions of a run, and shows every step of the run.
+
 import { execFile } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +19,8 @@ interface Entry {
   argument: string;
 }
 
+// Resolve the engine beside the installed extension to use the paired build.
+// AGENT_CAT overrides that path explicitly.
 const ENGINE = process.env.AGENT_CAT ?? join(dirname(fileURLToPath(import.meta.url)), "..", "..", "bin", "agent-cat");
 
 export default function agentCat(pi: ExtensionAPI): void {
@@ -51,6 +56,7 @@ export default function agentCat(pi: ExtensionAPI): void {
       cwd: ctx.cwd,
       serve: (step, signal) => host.serve(step, signal),
       onChange: (step?: Step) => {
+        // A finished step becomes an entry of the conversation, once.
         if (step && step.state !== "running" && !recorded.has(step.id)) {
           recorded.add(step.id);
           pi.appendEntry("agent-cat-step", { ...step });
@@ -66,6 +72,7 @@ export default function agentCat(pi: ExtensionAPI): void {
     clearInterval(timer);
     timer = undefined;
     show(ctx, run);
+    // The result enters the conversation, so the operator can work with it.
     pi.sendMessage({ customType: "agent-cat-result", content: report(run), display: true });
   };
 
@@ -102,6 +109,7 @@ export default function agentCat(pi: ExtensionAPI): void {
         if (!entry) return;
         if (entry.argument) argument = (await ctx.ui.input(`${entry.name}: ${entry.argument}`, "")) ?? "";
       }
+      // The command returns at once, so the editor stays free while the run proceeds.
       void start(ctx, entry.name, argument).catch((error) => ctx.ui.notify(`agent-cat: ${(error as Error).message}`, "error"));
     },
   });

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Check the manager model and default-target coverage in an isolated model workspace."""
 
 import argparse
 import hashlib
@@ -17,7 +18,7 @@ def sources(model):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Check the manager model and default-target coverage in an isolated model workspace.")
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, required=True,
                         help="isolated model source and pinned dependency workspace under ~/Products")
     parser.add_argument("--artifacts", type=Path, required=True,

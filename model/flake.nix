@@ -12,6 +12,8 @@
         pkgs = import nixpkgs { inherit system; };
       in {
         devShells.default = pkgs.mkShell {
+          # Match lean-toolchain and the pinned Mathlib release. On a cold
+          # checkout, `lake exe cache get` fetches Mathlib's compiled objects.
           buildInputs = [ pkgs.lean4 ];
         };
       });

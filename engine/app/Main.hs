@@ -1,5 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
+-- | The executable @agent-cat@: list the catalogue, or run one workflow as a
+-- stream of JSON lines.
 module Main (main) where
 
 import Agentic.Engine

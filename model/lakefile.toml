@@ -2,6 +2,17 @@ name = "agentic"
 version = "0.1.0"
 defaultTargets = ["Agentic", "Pollution", "ManagerChecks"]
 
+# The root module and every Core and Manager module belong to the default build.
+# Explicit globs include modules that the root does not import, so an unimported
+# module that stops compiling still breaks the build.
+#
+# The kernel evaluates the checker, cost algebra, and interpreter in
+# `Agentic/Core/DslFlagship.lean`. This dominates build time and memory. Never
+# run two full builds concurrently.
+#
+# `Agentic/Core/Dsl.lean` holds the checker theorems without the flagship
+# computation. The conformance oracle and corpus generator only need that
+# cheaper closure through `Agentic/Core/Explain.lean`.
 [[lean_lib]]
 name = "Agentic"
 globs = ["Agentic", "Agentic.Core.+", "Agentic.Manager.+"]
@@ -11,6 +22,9 @@ name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4"
 rev = "v4.30.0"
 
+# The instance-pollution probe (test/Pollution.lean): machine-checked assertions
+# that importing this package installs no arithmetic on `Bool`, `Prop` or `ℕ`.
+# In defaultTargets on purpose — a re-polluting instance must break the build.
 [[lean_lib]]
 name = "Pollution"
 srcDir = "test"

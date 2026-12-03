@@ -13,6 +13,7 @@
 
         ghc = pkgs.haskellPackages.ghcWithPackages (p: [ p.aeson ]);
 
+        # The installed Pi extension resolves the engine from this package.
         packageSource = pkgs.lib.fileset.toSource {
           root = ./.;
           fileset = pkgs.lib.fileset.unions [
@@ -37,6 +38,8 @@
             runHook preBuild
             export HOME="$TMPDIR/home"
             mkdir -p "$HOME"
+            # Cabal bootstraps its default repository when its config is missing,
+            # even with --offline.
             export CABAL_CONFIG="$TMPDIR/cabal-config"
             printf 'active-repositories: :none\n' > "$CABAL_CONFIG"
             cabal --store-dir="$TMPDIR/cabal-store" --active-repositories=:none \

@@ -1,3 +1,7 @@
+// The host of the engine inside Pi. It answers one question by the kind of
+// its party: an agent session for a model or a tool, a dialogue for a person,
+// and a process for a command.
+
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +23,7 @@ const LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 
 type Model = NonNullable<ExtensionContext["model"]>;
 
+/** The optional alias table: a name that a workflow uses, and the Pi model that serves it. */
 function aliases(): Record<string, string> {
   try {
     return JSON.parse(readFileSync(join(getAgentDir(), "agent-cat.json"), "utf8")).models ?? {};
@@ -27,6 +32,7 @@ function aliases(): Record<string, string> {
   }
 }
 
+/** The Pi model for the model axis of a question. No axis selects the model of the conversation. */
 export function resolveModel(ctx: ExtensionContext, name: string | null): Model | undefined {
   if (!name) return ctx.model;
   const wanted = aliases()[name] ?? name;
@@ -57,6 +63,7 @@ export class Host {
     }
   }
 
+  /** One loader for the whole run. It loads skills and context files, and no extension. */
   #resources(): Promise<DefaultResourceLoader> {
     this.#loader ??= (async () => {
       const agentDir = getAgentDir();
@@ -72,6 +79,7 @@ export class Host {
     return this.#loader;
   }
 
+  /** Start a fresh in-memory Pi session for each model or tool question. */
   async #agent(step: Step, signal: AbortSignal): Promise<Reply> {
     const model = resolveModel(this.ctx, step.model);
     if (!model) return { error: "Pi has no model selected" };
@@ -95,6 +103,7 @@ export class Host {
       if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
         step.stream += event.assistantMessageEvent.delta;
       } else if (event.type === "tool_execution_start") {
+        // The text before a tool call is progress, and the answer follows the last call.
         step.stream = "";
         step.activity.push(`${event.toolName} ${JSON.stringify(event.args ?? {}).slice(0, 160)}`);
       } else return;
@@ -136,6 +145,7 @@ export class Host {
     return text === undefined ? { error: "the operator gave no answer" } : { text };
   }
 
+  /** Run the command without a shell, with the prompt on its standard input. */
   #command(step: Step, signal: AbortSignal): Promise<Reply> {
     const [program, ...args] = step.party.argv ?? [];
     if (!program) return Promise.resolve({ error: "the command is empty" });
@@ -152,6 +162,7 @@ export class Host {
       child.stdin.on("error", () => undefined);
       child.stdin.end(step.prompt);
       child.on("error", (error) => resolve({ error: `${program}: ${error.message}` }));
+      // A failed command reports its error stream first, since that names the failure.
       child.on("close", (code) => resolve({ text: code === 0 ? out : `${err}${out}`, exit: code ?? 1 }));
     });
   }

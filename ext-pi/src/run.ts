@@ -1,3 +1,6 @@
+// The state of one workflow run, as a fold of the events of the engine.
+// The fold is independent of Pi.
+
 export interface Party {
   kind: "model" | "tool" | "person" | "command";
   name: string;
@@ -20,11 +23,16 @@ export interface Step {
   send: string;
   schema?: unknown;
   state: StepState;
+  /** The reply as the host gave it. */
   raw?: string;
+  /** The answer as the engine read it. */
   say?: string;
   value?: unknown;
+  /** Replies that the engine could not read. */
   unreadable: string[];
+  /** The response of an agent while it streams. */
   stream: string;
+  /** The tool calls of an agent, one line for each. */
   activity: string[];
   usedModel?: string;
   tokens?: number;
@@ -83,6 +91,7 @@ function stepOf(event: EngineEvent, state: StepState, now: number): Step {
   };
 }
 
+/** Apply one event of the engine to the run. It returns the step that the event concerns. */
 export function reduce(run: Run, event: EngineEvent, now: number): Step | undefined {
   switch (event.event) {
     case "note":
@@ -91,6 +100,7 @@ export function reduce(run: Run, event: EngineEvent, now: number): Step | undefi
     case "ask": {
       const earlier = findStep(run, event.id as number);
       if (earlier) {
+        // A second attempt at a question whose reply could not be read.
         earlier.attempt = event.attempt as number;
         earlier.send = event.send as string;
         earlier.state = "running";
@@ -138,6 +148,7 @@ export function reduce(run: Run, event: EngineEvent, now: number): Step | undefi
   }
 }
 
+/** End a run that did not succeed. Every step that still runs has failed. */
 export function finish(run: Run, state: "failed" | "stopped", error: string, now: number): void {
   if (run.state !== "running") return;
   run.state = state;

@@ -1,3 +1,6 @@
+// The inspector: a full view of one run. The steps are on the left, and the
+// selected step is on the right with its prompt, its response, and its answer.
+
 import { matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import type { Run } from "./run.ts";
 import { type Style, detailLines, headline, itemLine } from "./view.ts";
@@ -9,7 +12,7 @@ export interface Inspector {
 }
 
 export function inspector(run: () => Run, style: Style, rows: () => number, redraw: () => void, close: () => void): Inspector {
-  let selected = -1;
+  let selected = -1; // An index into the items. -1 follows the latest step.
   let scroll = 0;
 
   const stepIndexes = () => run().items.flatMap((item, index) => (item.kind === "step" ? [index] : []));
@@ -36,6 +39,7 @@ export function inspector(run: () => Run, style: Style, rows: () => number, redr
       const right = width - left - 3;
       const items = run().items;
       const at = current();
+      // Keep the selected step inside the visible part of the list.
       const first = Math.max(0, Math.min(at - Math.floor(height / 2), items.length - height));
       const list = items.slice(first, first + height).map((item, offset) => {
         const line = itemLine(item, now, left - 2, style);

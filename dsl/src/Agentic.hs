@@ -1,3 +1,6 @@
+-- |
+-- Module      : Agentic
+-- Description : The authoring surface. A workflow module imports this module.
 module Agentic
   ( module Agentic.Workflow,
     module Agentic.Answer,

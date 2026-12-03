@@ -29817,7 +29817,7 @@ HIGH (validated, machine-checked): at Cost with mA=d=fin 0, mB=fin 3, all of fin
 :LABELS:   []
 :ISSUE_TYPE: chore
 :CREATED:  [2026-12-03 Thu 14:00]
-:MODIFIED: [2026-12-03 Thu 14:16]
+:MODIFIED: [2026-12-03 Thu 15:02]
 :CREATED_BY: johnw
 :FINISHED: [2026-12-03 Thu 14:16]
 :CLOSE_REASON: Removed old product docs, runtime tests, duplicate JSONL writer and checkout auto-build. Retained the full DSL and the Lean model, probes, oracle and corpus. Offline package, archived suites, Lean builds and all 58 frozen cases passed. The HOWTO Greeting example ran in Pi and returned Hello, Ada!.
@@ -29827,6 +29827,20 @@ HIGH (validated, machine-checked): at Cost with mA=d=fin 0, mB=fin 3, all of fin
 :END:
 
 Retain the full Haskell DSL and Lean conformance artifacts. Retire runtime tests, old manuals and records, the separate Pi run log, and checkout auto-build. Verify a new workflow following HOWTO.md.
+
+** Comments
+
+#+begin_src json
+[
+  {
+    "id": 830,
+    "issue_id": "acat-zxfl",
+    "author": "johnw",
+    "text": "Publication follow-up: restored comments that explain live behavior and Lean correspondences. Kept obsolete references to the removed checkout launcher, runtime test runners, and manual out. Offline package, archived runtime suites, Pi types, Lean builds, and frozen cases passed again.",
+    "created_at": "2026-12-03T23:02:06Z"
+  }
+]
+#+end_src
 
 * DONE [#C] Flatten workflow package sources
 :PROPERTIES:

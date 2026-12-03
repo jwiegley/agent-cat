@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Type-check against the installed Pi package selected by PI_PACKAGE_DIR.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 : "${PI_PACKAGE_DIR:?set PI_PACKAGE_DIR to the pi-coding-agent package of the installed Pi}"
