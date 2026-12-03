@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# Tier 0 — frozen vectors (connection.md §3.9). Runs on every Haskell commit.
-# Requires NO Lean: the corpus is read as committed data. This is the PR gate.
+# Tier 0: replay the frozen corpus against the Haskell library, and run the
+# engine test. It needs no Lean, because the corpus is read as committed data.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
-CORPUS="${1:-bisim/corpus}"
-[ -d "$CORPUS" ] || { echo "bisim/ci/tier0: corpus directory not found: $CORPUS" >&2; exit 1; }
 test/cabal.sh build all
-test/cabal.sh run -v0 tier0 -- "$CORPUS"
-test/cabal.sh run -v0 tier1 -- "$CORPUS"
+test/cabal.sh test all

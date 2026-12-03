@@ -1,8 +1,0 @@
-{
-  "operation": "set-input",
-  "input": {
-    "name": "subject",
-    "source": "file",
-    "path": "/tmp/answer"
-  }
-}

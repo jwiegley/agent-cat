@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-# Tier 1 — live differential (connection.md §3.9). Nightly, and on any change
-# to Agentic/Core/** or this repo's semantic core. Needs the Lean oracle as a
-# PREBUILT binary — never `lake build` inside a test run (the one-build rule,
-# D6). Fails loudly when the binary is missing rather than degrading to
-# Tier 0: a green suite that quietly tested nothing is the failure mode the
-# whole conformance program exists to avoid.
+# Tier 1: recompute every frozen reply with the Lean oracle. The corpus must
+# not change, because a difference is a change to the specification. The
+# generator is a prebuilt binary, and this script never builds it.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-cd "$root"
-ORACLE="${ORACLE:-bisim/.lake/build/bin/conformance-oracle}"
-N="${N:-500}"
-[ -x "$ORACLE" ] || { echo "bisim/ci/tier1: oracle binary not found; Tier 1 skipped is NOT green: $ORACLE" >&2; exit 1; }
-test/cabal.sh build all
-test/cabal.sh run -v0 exe:bisim -- --oracle "$ORACLE" --n "$N" ${SEED:+--seed "$SEED"}
+cd "$root/bisim"
+GEN="${GEN:-.lake/build/bin/corpus-gen}"
+[ -x "$GEN" ] || { echo "bisim/ci/tier1: generator not found, and a skipped tier is not a passed tier: $GEN" >&2; exit 1; }
+"$GEN"
+git diff --exit-code --stat -- corpus

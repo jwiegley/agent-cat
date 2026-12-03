@@ -1,5 +1,5 @@
 {
-  description = "agent-cat — modular Haskell workflow library and runner";
+  description = "agent-cat — typed workflows for the Pi coding agent";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -11,117 +11,58 @@
       let
         pkgs = import nixpkgs { inherit system; };
 
-        # One GHC for package builds and manager dependency probes.
-        hs = pkgs.haskellPackages.extend (import ./nix/haskell-overrides.nix pkgs);
-        ghc = hs.ghcWithPackages (p: [
-          p.aeson
-          p.async
-          p.brick
-          p.direct-sqlite
-          p.crypton
-          p.crypton-connection
-          p.crypton-x509-store
-          p.http-client
-          p.http-client-tls
-          p.libyaml
-          p.QuickCheck
-          p.tls
-          p.vty
-          p."vty-unix"
-          p.wai
-          p.warp
-          p.warp-tls
-          p.yaml
-        ]);
+        ghc = pkgs.haskellPackages.ghcWithPackages (p: [ p.aeson ]);
 
-        # The runner reads only these files.  Documentation, tests, fixtures and
-        # the Lean model stay outside the source, so their commits keep the
-        # derivation unchanged.  The data files of agentic.cabal are the one
-        # exception: the stub adapter and the manager reference pair.
-        haskellSource = pkgs.lib.fileset.fileFilter
-          (file: file.hasExt "hs" || file.hasExt "c" || file.hasExt "h");
-        runnerSource = pkgs.lib.fileset.toSource {
+        # The engine reads only these files, so a commit to the documentation
+        # or to the Lean model keeps the derivation unchanged.
+        engineSource = pkgs.lib.fileset.toSource {
           root = ./.;
-          fileset = pkgs.lib.fileset.unions ([
+          fileset = pkgs.lib.fileset.unions [
             ./agentic.cabal
             ./cabal.project
-            (pkgs.lib.fileset.maybeMissing ./cabal.project.freeze)
-            ./nix/haskell-overrides.nix
-            ./nix/crypton-x509-validation-san.patch
-            ./nix/process-close-fds-linux.patch
-            ./engine/acp/test/stub_adapter.py
-            ./doc/examples/manager-serve.json
-            ./doc/examples/manager-offline.json
-          ] ++ map haskellSource [
             ./dsl/src
-            ./plan/src
-            ./cost/src
-            ./runtime/src
-            ./runtime/cbits
-            ./manager/src
-            ./manager/cbits
-            ./tui/src
-            ./engine/api/src
-            ./engine/acp/src
-            ./engine/acp/claude/src
-            ./engine/acp/codex/src
-            ./engine/acp/droid/src
-            ./engine/agent-deck/src
-            ./cli/src
-            ./cli/cbits
-            ./cli/run
-            ./workflow/example
-            ./workflow/extra
-            ./cli/example
-          ]);
+            ./engine
+            ./workflow
+            ./test
+          ];
         };
 
-        agentic-run = pkgs.stdenv.mkDerivation {
-          pname = "agentic-run";
-          version = "0.1.0.0";
-          src = runnerSource;
+        agent-cat = pkgs.stdenv.mkDerivation {
+          pname = "agent-cat";
+          version = "0.2.0.0";
+          src = engineSource;
           nativeBuildInputs = [ ghc pkgs.cabal-install ];
           LANG = "C.UTF-8";
           dontConfigure = true;
-          # The same offline Cabal invocation as test/cabal.sh, against the GHC
-          # of the development shell.  No package repository is read.  The
-          # data directory is the one that installPhase fills.
           buildPhase = ''
             runHook preBuild
             export HOME="$TMPDIR/home"
             mkdir -p "$HOME"
-            cabalOffline() {
-              cabal --store-dir="$TMPDIR/cabal-store" --active-repositories=:none \
-                "$1" --offline --builddir="$TMPDIR/dist" \
-                --datadir="$out/share/agentic" --datasubdir=. \
-                --with-compiler="$(command -v ghc)" --with-hc-pkg="$(command -v ghc-pkg)" \
-                --enable-optimization=1 "''${@:2}"
-            }
-            cabalOffline build -j"$NIX_BUILD_CORES" --ghc-options=-j exe:agentic-run
+            cabal --store-dir="$TMPDIR/cabal-store" --active-repositories=:none \
+              build --offline --builddir="$TMPDIR/dist" -j"$NIX_BUILD_CORES" exe:agent-cat
             runHook postBuild
           '';
           installPhase = ''
             runHook preInstall
-            install -D -m 0755 "$(cabalOffline list-bin exe:agentic-run)" "$out/bin/agentic-run"
-            for file in engine/acp/test/stub_adapter.py doc/examples/manager-serve.json doc/examples/manager-offline.json; do
-              install -D -m 0644 "$file" "$out/share/agentic/$file"
-            done
+            install -D -m 0755 "$(cabal --store-dir="$TMPDIR/cabal-store" --active-repositories=:none \
+              list-bin --offline --builddir="$TMPDIR/dist" exe:agent-cat)" "$out/bin/agent-cat"
             runHook postInstall
           '';
-          meta.mainProgram = "agentic-run";
+          meta.mainProgram = "agent-cat";
         };
       in {
-        packages.agentic-run = agentic-run;
-        packages.default = agentic-run;
+        packages.agent-cat = agent-cat;
+        packages.default = agent-cat;
 
         devShells.default = pkgs.mkShell {
           buildInputs = [
             ghc
             pkgs.cabal-install
             pkgs.lean4
-            # Test-only: generate an ephemeral loopback TLS certificate.
-            pkgs.openssl
-            (pkgs.python3.withPackages (p: [ p.pyyaml p.jsonschema p.openapi-spec-validator ]))
+            pkgs.nodejs
+            pkgs.typescript
+            pkgs.texinfo
+            pkgs.python3
           ];
         };
       });

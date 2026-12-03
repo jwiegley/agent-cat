@@ -1,9 +1,9 @@
-# Engine maintenance
+# engine
 
-Every concrete engine depends on `api` and never on the DSL, the planner, the
-runtime, the CLI, conformance support, or a sibling engine. Decode, retry,
-fail-over, and memo policy stay in the runtime. Model routing and the loading of
-definition files stay in the CLI. Preserve the protocol, the permissions, the
-completion evidence, and the failure wording of each transport. Do not add a
-new transport directory or a placeholder until the transport is implemented in
-full.
+This directory is the interpreter and its executable. The state of a run is the
+step counter and the answer table, both in memory. The engine writes no file.
+The answer table follows `execRequest` of
+`model/Agentic/Core/AnnotatedExec.lean`: an effect is always put, and it empties
+the table. The engine never records an answer that nobody gave. A change to the
+events or the replies is a change to the protocol, and `ext-pi/src/run.ts` and
+the manual change with it.

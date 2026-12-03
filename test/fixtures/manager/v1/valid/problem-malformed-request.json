@@ -1,8 +1,0 @@
-{
-  "type": "urn:agent-cat:manager:problem:malformed-request",
-  "title": "Malformed request",
-  "status": 400,
-  "instance": "/v1/requests/req_8",
-  "code": "malformed-request",
-  "links": {}
-}

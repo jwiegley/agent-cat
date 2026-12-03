@@ -1,9 +1,0 @@
-{
-  "operation": "fork",
-  "edits": [
-    {
-      "operation": "replace",
-      "occurrenceId": "0"
-    }
-  ]
-}

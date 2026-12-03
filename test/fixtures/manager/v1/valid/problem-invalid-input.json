@@ -1,8 +1,0 @@
-{
-  "type": "urn:agent-cat:manager:problem:invalid-input",
-  "title": "Invalid input",
-  "status": 422,
-  "instance": "/v1/requests/req_8",
-  "code": "invalid-input",
-  "links": {}
-}
