@@ -1,7 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
 
--- | The smallest complete workflow: two questions and an act.
 module Hello (hello) where
 
 import Agentic

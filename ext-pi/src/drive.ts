@@ -1,6 +1,3 @@
-// The driver of one engine process. It reads the events of the engine, keeps
-// the run, and answers each question with the reply of the host.
-
 import { spawn, type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { type EngineEvent, type Run, type Step, finish, newRun, reduce } from "./run.ts";
@@ -13,7 +10,6 @@ export interface Reply {
 
 export interface Driver {
   run: Run;
-  /** Resolves when the engine has ended, however it ended. */
   finished: Promise<Run>;
   stop(): void;
 }
@@ -23,9 +19,7 @@ export interface DriveOptions {
   name: string;
   argument: string;
   cwd: string;
-  /** Answer one question. The signal fires when the run stops. */
   serve(step: Step, signal: AbortSignal): Promise<Reply>;
-  /** Called after every change to the run. */
   onChange(step?: Step): void;
 }
 
@@ -67,7 +61,6 @@ export function drive(options: DriveOptions): Driver {
       resolve(run);
     });
     child.on("close", (code) => {
-      // A run that the engine did not end itself has failed.
       const tail = errors.trim().split("\n").slice(-3).join("\n");
       finish(run, "failed", tail || `the engine exited with status ${code}`, Date.now());
       abort.abort();

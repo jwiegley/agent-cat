@@ -1,16 +1,6 @@
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE TemplateHaskellQuotes #-}
 
--- |
--- Module      : Agentic.Prompt
--- Description : The @[prompt|…|]@ quoter.
---
--- A prompt is a block of text with @{name}@ holes. A hole names a Haskell
--- variable in scope whose type has a 'Says' instance. @{{@ is a literal brace.
---
--- The layout rule turns a carriage return and line feed into a line feed,
--- drops the blank lines at both ends, strips the common leading white space of
--- the other lines, and ends the text without a line feed.
 module Agentic.Prompt (prompt, Says (..)) where
 
 import Agentic.Answer (Verdict, objections)
@@ -21,7 +11,6 @@ import qualified Data.Text as T
 import Language.Haskell.TH (Exp, Q, listE, mkName, varE)
 import Language.Haskell.TH.Quote (QuasiQuoter (..))
 
--- | The one way a value is text inside a prompt.
 class Says a where
   say :: a -> Text
 
@@ -34,7 +23,6 @@ instance Says String where
 instance Says Int where
   say = T.pack . show
 
--- | @Verdict.render@: the objections, separated by a semicolon and a space.
 instance Says Verdict where
   say = T.intercalate (T.pack "; ") . objections
 

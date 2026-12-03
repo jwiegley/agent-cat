@@ -1,13 +1,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
--- |
--- Module      : Agentic.Schema
--- Description : The structure of a JSON answer.
---
--- @[[Schema]]@ = a set of JSON values, the universe of
--- @model\/Agentic\/Core\/Schema.lean@. 'conforms' is the membership test, and
--- 'schemaJson' is the standard JSON Schema document that an addressee reads.
 module Agentic.Schema
   ( Schema (..),
     conforms,
@@ -33,11 +26,9 @@ data Schema
   | SNumber
   | SString
   | SArray Schema
-  | -- | An object with exactly these properties, all required.
-    SObject [(Text, Schema)]
+  | SObject [(Text, Schema)]
   deriving (Eq, Ord, Show)
 
--- | Is this value a member of the schema?
 conforms :: Schema -> Value -> Bool
 conforms schema value = case (schema, value) of
   (SNull, Null) -> True
@@ -51,13 +42,11 @@ conforms schema value = case (schema, value) of
       && all (\(k, s) -> maybe False (conforms s) (KM.lookup (K.fromText k) o)) props
   _ -> False
 
--- | @Schema.Json.decode@: the text is exactly one JSON value of the schema.
 decodeJson :: Schema -> Text -> Maybe Value
 decodeJson schema text = case A.decodeStrict (TE.encodeUtf8 text) of
   Just value | conforms schema value -> Just value
   _ -> Nothing
 
--- | The JSON Schema document for a schema.
 schemaJson :: Schema -> Value
 schemaJson = \case
   SNull -> ty "null"

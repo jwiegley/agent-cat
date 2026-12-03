@@ -1,8 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
 
--- | Draft a patch, review it by a panel of three under a bounded revision,
--- and apply it if the owner agrees.
 module Harden (harden) where
 
 import Agentic

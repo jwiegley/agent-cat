@@ -1,6 +1,3 @@
-// The text of the views of a run. Every function is pure. The caller passes
-// a style, so the tests render without a terminal.
-
 import { type Item, type Run, type Step, steps } from "./run.ts";
 
 export interface Style {
@@ -42,7 +39,6 @@ export function partyLabel(step: Step): string {
 
 type Color = Parameters<Style["fg"]>[0];
 
-/** What a step shows beside its name: the answer, or what the agent does now. */
 function outcome(step: Step): { text: string; color?: Color } {
   if (step.state === "failed") return { text: step.error ?? "failed", color: "error" };
   if (step.state === "running") {
@@ -84,13 +80,11 @@ export function headline(run: Run, now: number, style: Style): string {
   return `${style.bold(`▶ ${run.name}`)} ${state} ${style.fg("dim", `${elapsed(run.startedAt, run.endedAt ?? now)} · ${finished}/${all.length} steps`)}`;
 }
 
-/** The widget above the editor: the headline, the latest note, and the latest steps. */
 export function widgetLines(run: Run, now: number, width: number, style: Style, limit = 6): string[] {
   const lines = [headline(run, now, style)];
   const note = run.items.filter((item) => item.kind === "note").at(-1);
   if (note?.kind === "note") lines.push(style.fg("accent", `  ${oneLine(note.text, width - 2)}`));
   const all = steps(run);
-  // Every running step is shown, and the rest of the space goes to the latest steps.
   const running = all.filter((step) => step.state === "running");
   const recent = all.filter((step) => step.state !== "running").slice(-Math.max(1, limit - running.length));
   const shown = [...recent, ...running].sort((a, b) => a.id - b.id);
@@ -105,7 +99,6 @@ function section(title: string, style: Style): string {
   return style.fg("accent", `── ${title} `.padEnd(40, "─"));
 }
 
-/** Everything known about one step: the question, the response, and the answer. */
 export function detailLines(step: Step, now: number, style: Style): string[] {
   const lines = [
     `${style.bold(`Step ${step.id}`)} ${partyLabel(step)}`,
@@ -149,7 +142,6 @@ export function itemLine(item: Item, now: number, width: number, style: Style): 
   return item.kind === "note" ? style.fg("accent", `· ${oneLine(item.text, width - 2)}`) : stepLine(item.step, now, width, style);
 }
 
-/** The final report of a run, as Markdown for the conversation. */
 export function report(run: Run): string {
   const all = steps(run);
   const head = `**${run.name}** ${run.state} in ${elapsed(run.startedAt, run.endedAt ?? run.startedAt)} with ${all.length} steps.`;

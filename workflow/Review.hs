@@ -1,9 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
 
--- | Review the uncommitted change of the project. Three reviewers read the
--- diff together, an editor writes one report, a critic checks the report under
--- a bounded revision, and the owner decides whether the report is saved.
 module Review (review) where
 
 import Agentic

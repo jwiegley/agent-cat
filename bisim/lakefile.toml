@@ -6,8 +6,6 @@ defaultTargets = ["Conformance", "conformance-oracle", "corpus-gen"]
 name = "agentic"
 path = "../model"
 
-# Test-boundary codecs and observations. This deliberately imports the cheap
-# model closure, never Agentic.Core.DslFlagship or Agentic.Core.HardenPatch.
 [[lean_lib]]
 name = "Conformance"
 srcDir = "lean"

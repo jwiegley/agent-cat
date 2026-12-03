@@ -1,6 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
 
--- | The workflows that the engine can run.
 module Catalogue (Entry (..), catalogue) where
 
 import Agentic (Text, Workflow)
@@ -8,9 +7,6 @@ import Harden (harden)
 import Hello (hello)
 import Review (review)
 
--- | One workflow: its name, a summary, what its argument means, and the
--- workflow that an argument selects. The text that a workflow returns is the
--- result of the run.
 data Entry = Entry
   { name :: Text,
     summary :: Text,

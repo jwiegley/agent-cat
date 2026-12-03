@@ -3,17 +3,8 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RankNTypes #-}
 
--- |
--- Module      : Agentic.Workflow
--- Description : Workflows as dialogues, and their two observations.
---
--- @[[Workflow a]]@ = a dialogue that ends with an @a@: the Lean object @Dlg A@
--- of @model\/Agentic\/Core\/Dlg.lean@. A dialogue is an answer, or a question
--- with a continuation that receives the reply. Its meaning is the pair of
--- observations 'run' and 'trace' at every 'World'.
 module Agentic.Workflow
-  ( -- * Questions
-    Addressee (..),
+  ( Addressee (..),
     Scope (..),
     Party (..),
     Intent (..),
@@ -24,7 +15,6 @@ module Agentic.Workflow
     Key,
     key,
 
-    -- * Parties
     model,
     tool,
     person,
@@ -34,18 +24,15 @@ module Agentic.Workflow
     thinking,
     redraw,
 
-    -- * Question formers
     text,
     verdict,
     flag,
     structured,
 
-    -- * Groups of questions
     Asks (..),
     one,
     runAsks,
 
-    -- * Workflows
     Workflow (..),
     ask,
     askAll,
@@ -59,7 +46,6 @@ module Agentic.Workflow
     revising,
     revisingOn,
 
-    -- * Meaning
     World (..),
     Event (..),
     run,
@@ -77,22 +63,13 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Type.Equality ((:~:) (Refl))
 
--- | @[[Addressee]]@ = the party that answers.
 data Addressee
-  = -- | An agent that answers and reads the working tree.
-    Model Text
-  | -- | An agent that may change the working tree.
-    Tool Text
-  | -- | The operator.
-    Person Text
-  | -- | A named command with its arguments. The host runs it with the prompt
-    -- on its standard input, so a check is an exit status and not a claim.
-    Command Text Text [Text]
+  = Model Text
+  | Tool Text
+  | Person Text
+  | Command Text Text [Text]
   deriving (Eq, Ord, Show)
 
--- | @[[Scope]]@ = the standing conditions of a question: a model axis and a
--- mode axis, each the last-wins monoid on 'Maybe'. The right operand wins
--- where it speaks, so the innermost scope wins.
 data Scope = Scope {scopeModel :: Maybe Text, scopeMode :: Maybe Text}
   deriving (Eq, Ord, Show)
 
@@ -104,7 +81,6 @@ instance Semigroup Scope where
 instance Monoid Scope where
   mempty = Scope Nothing Nothing
 
--- | An addressee with the scope and the draw of the questions put to it.
 data Party = Party {partyWho :: Addressee, partyScope :: Scope, partyDraw :: Int}
   deriving (Eq, Ord, Show)
 
@@ -113,32 +89,24 @@ model n = Party (Model n) mempty 0
 tool n = Party (Tool n) mempty 0
 person n = Party (Person n) mempty 0
 
--- | A command, named by its program.
 runs :: Text -> [Text] -> Party
 runs cmd = command cmd cmd
 
--- | A command with a name of its own.
 command :: Text -> Text -> [Text] -> Party
 command n cmd args = Party (Command n cmd args) mempty 0
 
--- | Set the model axis of the scope.
 servedBy :: Party -> Text -> Party
 servedBy p m = p {partyScope = partyScope p <> Scope (Just m) Nothing}
 
--- | Set the mode axis of the scope, which the host reads as a thinking level.
 thinking :: Party -> Text -> Party
 thinking p m = p {partyScope = partyScope p <> Scope Nothing (Just m)}
 
--- | Select an independent draw. A question at another draw is another
--- question.
 redraw :: Party -> Int -> Party
 redraw p i = p {partyDraw = i}
 
--- | @[[Intent]]@ = how an occurrence is executed. The meaning forgets it.
 data Intent = Consult | Observe | Effect
   deriving (Eq, Ord, Show)
 
--- | @[[Code a]]@ = a tag for the answer type @a@.
 data Code a where
   CText :: Code Text
   CVerdict :: Code Verdict
@@ -155,7 +123,6 @@ sameCode a b = case (a, b) of
   (CJson s, CJson t) | s == t -> Just Refl
   _ -> Nothing
 
--- | The name of a code on the wire. The acknowledgement is spelled @receipt@.
 codeName :: Code a -> Text
 codeName = \case
   CText -> "text"
@@ -164,8 +131,6 @@ codeName = \case
   CAck -> "receipt"
   CJson _ -> "structured"
 
--- | @[[Question a]]@ = one question with an answer in @a@: who is asked, under
--- which scope, in which words, and at which draw, with its intent.
 data Question a = Question
   { qCode :: Code a,
     qWho :: Addressee,
@@ -175,8 +140,6 @@ data Question a = Question
     qIntent :: Intent
   }
 
--- | The identity of a bare question. Two questions with one key are one
--- question, and the intent is not part of it.
 type Key = (Text, Addressee, Scope, Text, Int)
 
 key :: Question a -> Key
@@ -205,9 +168,6 @@ flag = question CFlag
 structured :: Schema -> Party -> Text -> Question Value
 structured = question . CJson
 
--- | @[[Asks x]]@ = a finite ordered group of questions and a function of
--- their answers: the free applicative on 'Question'. The questions of a group
--- do not depend on one another, so a host may serve them at the same time.
 data Asks x where
   Pure :: x -> Asks x
   Ap :: Question a -> Asks (a -> x) -> Asks x
@@ -225,15 +185,11 @@ instance Applicative Asks where
 one :: Question a -> Asks a
 one q = Ap q (Pure id)
 
--- | The unique applicative morphism that extends a map of questions. The
--- effects occur in the written order of the questions.
 runAsks :: (Applicative f) => (forall a. Question a -> f a) -> Asks x -> f x
 runAsks h = \case
   Pure x -> pure x
   Ap q k -> (\a f -> f a) <$> h q <*> runAsks h k
 
--- | See the module header. A 'Note' is narration for the operator, and the
--- meaning erases it.
 data Workflow a where
   Done :: a -> Workflow a
   Ask :: Asks x -> (x -> Workflow a) -> Workflow a
@@ -246,37 +202,23 @@ instance Applicative Workflow where
   pure = Done
   (<*>) = ap
 
--- | Sequencing continues every leaf.
---
--- > run w (p >>= k) = run w (k (run w p))
--- > trace w (p >>= k) = trace w p ++ trace w (k (run w p))
 instance Monad Workflow where
   Done a >>= k = k a
   Ask qs f >>= k = Ask qs (\x -> f x >>= k)
   Note t p >>= k = Note t (p >>= k)
 
--- | Put one question.
 ask :: Question a -> Workflow a
 ask = askAll . one
 
--- | Put a group of questions together.
 askAll :: Asks a -> Workflow a
 askAll qs = Ask qs Done
 
--- | Request a change. The answer carries no information, and the request is
--- always put, because an effect is never answered from memory.
 act :: Party -> Text -> Workflow ()
 act p t = ask (question CAck p t) {qIntent = Effect}
 
--- | Record a line of narration. @trace w (note t) = []@.
 note :: Text -> Workflow ()
 note t = Note t (Done ())
 
--- | Enter a scope for every question of a workflow. The scope of a question
--- is to the right of the entered scope, so the question wins where it speaks.
---
--- > under mempty p = p
--- > under s (under t p) = under (s <> t) p
 under :: Scope -> Workflow a -> Workflow a
 under s = \case
   Done a -> Done a
@@ -288,26 +230,16 @@ under s = \case
       Pure x -> Pure x
       Ap q k -> Ap q {qScope = s <> qScope q} (relabel k)
 
--- | Put every verdict question together and multiply the replies.
---
--- > run w (panel qs) = mconcat (map (answer w) qs)
--- > trace w (panel qs) = map (event w) qs
 panel :: [Question Verdict] -> Workflow Verdict
 panel qs = askAll (mconcat <$> traverse one qs)
 
--- | Put every text question together, and fence each reply under its name in
--- the written order.
 panelText :: [(Text, Question Text)] -> Workflow Text
 panelText ms = askAll (T.concat <$> traverse (\(n, q) -> block n <$> one q) ms)
 
--- | How a bounded revision ended, with the candidate that it held.
 data Outcome a
-  = -- | A review approved this candidate.
-    Settled a
-  | -- | The last review objected to this candidate.
-    Unsettled a
-  | -- | A review refused to answer about this candidate.
-    Abandoned a
+  = Settled a
+  | Unsettled a
+  | Abandoned a
   deriving (Eq, Show)
 
 candidate :: Outcome a -> a
@@ -316,10 +248,6 @@ candidate = \case
   Unsettled a -> a
   Abandoned a -> a
 
--- | @Plan.revising@: review the candidate, stop at the first approval, and
--- otherwise amend it and go again, with at most @n@ amendments. A run performs
--- between one and @n + 1@ reviews. A refusal counts as an objection, so the
--- outcome is never 'Abandoned'.
 revising :: Int -> a -> (a -> Workflow Verdict) -> (a -> Verdict -> Workflow a) -> Workflow (Outcome a)
 revising n a check amend = do
   v <- check a
@@ -330,7 +258,6 @@ revising n a check amend = do
         then pure (Unsettled a)
         else amend a v >>= \a' -> revising (n - 1) a' check amend
 
--- | @Plan.revisingOn@: the same revision, which a refusal abandons at once.
 revisingOn :: Int -> a -> (a -> Workflow Verdict) -> (a -> Verdict -> Workflow a) -> Workflow (Outcome a)
 revisingOn n a check amend = do
   v <- check a
@@ -341,21 +268,17 @@ revisingOn n a check amend = do
       | n <= 0 -> pure (Unsettled a)
       | otherwise -> amend a v >>= \a' -> revisingOn (n - 1) a' check amend
 
--- | @[[World]]@ = a total answer sheet: every question has one answer.
 newtype World = World (forall a. Question a -> a)
 
--- | One question and its reply.
 data Event where
   Event :: Question a -> a -> Event
 
--- | What the workflow answers in a world.
 run :: World -> Workflow a -> a
 run w@(World f) = \case
   Done a -> a
   Note _ p -> run w p
   Ask qs k -> run w (k (runIdentity (runAsks (Identity . f) qs)))
 
--- | What the workflow consulted in a world, in order.
 trace :: World -> Workflow a -> [Event]
 trace w@(World f) = \case
   Done _ -> []
