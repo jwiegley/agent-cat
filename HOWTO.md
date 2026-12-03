@@ -1,0 +1,77 @@
+# Write a Haskell workflow for Pi
+
+Pi runs workflows from the catalogue compiled into `agent-cat`. Add a Haskell
+module, register it in the catalogue, and build the paired engine and Pi
+extension.
+
+## Write and register the workflow
+
+Save this module as `workflow/Greeting.hs`. It takes a name, asks the operator
+for a Boolean answer, and returns text. It makes no model call.
+
+```haskell
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE QuasiQuotes #-}
+
+module Greeting (greet) where
+
+import Agentic (Text, Workflow, ask, flag, person, prompt)
+
+greet :: Text -> Workflow Text
+greet who = do
+  ok <- ask (flag (person "operator") [prompt|Greet {who}?|])
+  pure (if ok then "Hello, " <> who <> "!" else "No greeting.")
+```
+
+Add `Greeting` to the library's `exposed-modules` in `agentic.cabal`. Import
+`Greeting (greet)` in `workflow/Catalogue.hs`, then add this element to the
+`catalogue` list:
+
+```haskell
+Entry "greet" "Greet someone on confirmation." "name to greet" greet
+```
+
+The first field is the `/wf` name. The second describes the workflow in the
+picker. The third labels the argument prompt. The fourth builds the workflow
+from that argument.
+
+## Build the package
+
+Use Nix and direnv from the repository root. If the checkout does not yet have
+an `.envrc`, create it with `use flake` on its own line, then run
+`direnv allow .`.
+
+Nix builds from Git-visible files. Mark the new module for inclusion without
+staging its contents, then build and check the catalogue:
+
+```sh
+git add --intent-to-add workflow/Greeting.hs
+out=$(direnv exec . nix build --no-link --print-out-paths .#agent-cat)
+"$out/bin/agent-cat" list
+```
+
+The list should include `greet`. The output contains both the compiled engine
+and its matching Pi extension.
+
+## Run in Pi
+
+Start a new Pi session in the project where the workflow should run. Load the
+extension from the build output. `--no-extensions` prevents a configured copy
+from also loading. Clearing `AGENT_CAT` selects the engine paired with this
+extension.
+
+```sh
+cd /path/to/project
+env -u AGENT_CAT pi --no-extensions -e "$out/ext-pi/src/index.ts"
+```
+
+In Pi, enter `/wf greet Ada` and confirm the prompt. The result is
+`Hello, Ada!`. With no argument to `/wf`, Pi opens the workflow picker.
+`/wf-view` shows the latest run, and `/wf-stop` stops an active run.
+
+For an installed Pi configuration, commit the module and both registrations
+together. Update the agent-cat pin in that configuration and rebuild it. The
+next Pi session uses the new catalogue without `-e`.
+
+For workflows that use models and panels, see `workflow/Review.hs` and
+`workflow/Harden.hs`. The Lean definitions and laws are under `model/Agentic/`.

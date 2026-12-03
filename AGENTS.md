@@ -2,9 +2,8 @@
 
 This file states the conventions that govern changes to agent-cat. Each source
 directory carries its own `AGENTS.md` with the rules for that directory, and
-this file holds the rules that apply everywhere. The `README.md` describes
-what the repository is, `doc/design.md` states the architecture, and the
-Texinfo manual in `doc/agent-cat.texi` is the reference.
+this file holds the rules that apply everywhere. `HOWTO.md` is the workflow
+authoring guide.
 
 ## Method
 
@@ -55,19 +54,15 @@ After a change, run the gates that own the changed layer. `bisim/ci/tier0.sh`
 builds the Haskell workspace and runs the conformance test and the engine test.
 `bisim/ci/tier1.sh` recomputes the frozen corpus with a prebuilt generator and
 refuses to build one. `ext-pi/ci/check.sh` checks the types of the extension
-and runs its tests. `make -C doc check` builds the manual and checks its prose.
+and runs its tests.
 A change to the frozen corpus under `bisim/corpus/` is a change to the
 specification, and it is reviewed as one.
 
 ## Documentation
 
-Documentation in this repository is Markdown or Texinfo, and it describes the
-current state of the code. Design records and research dossiers live under
-`doc/research/`, and they are kept as records rather than revised to match the
-present. `doc/check-prose.py` checks the prose of the manual. Write plain,
+`HOWTO.md` describes how to author, build, and run a workflow. Write plain,
 formal English in complete sentences. Use no contractions, no marketing
-vocabulary, no semicolons, and no runs of very short sentences. State each
-design as it is, and do not describe alternatives that were not taken.
+vocabulary, no semicolons, and no runs of very short sentences.
 
 <!-- obr-agent-instructions-v1 -->
 

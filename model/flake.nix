@@ -12,10 +12,7 @@
         pkgs = import nixpkgs { inherit system; };
       in {
         devShells.default = pkgs.mkShell {
-          buildInputs = [
-            pkgs.lean4
-            pkgs.texinfo
-          ];
+          buildInputs = [ pkgs.lean4 ];
         };
       });
 }
