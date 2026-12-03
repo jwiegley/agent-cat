@@ -498,9 +498,9 @@ The value represents what happened on the wire a moment ago, and it is a pair of
 `Bool`s rather than a pair of `Option String`s because the axis itself is still
 in the question: this records only whether the call was made and accepted. -/
 structure Selected where
-  /-- `session/set_mode` was sent for this question and the adapter took it. -/
+  /-- The host was told the mode axis apart from the prompt, and it took it. -/
   mode : Bool := false
-  /-- `session/set_config_option {configId := "model"}` was sent and taken. -/
+  /-- The host was told the model axis apart from the prompt, and it took it. -/
   model : Bool := false
   deriving DecidableEq, Repr, Inhabited
 
