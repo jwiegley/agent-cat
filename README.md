@@ -65,11 +65,9 @@ number of times.
 
 ## Running a workflow
 
-Start Pi with the extension, and type `/wf`.
-
-```sh
-pi -e /path/to/agent-cat/ext-pi/src/index.ts
-```
+Start Pi in the project and type `/wf` to choose a workflow. When the Pi
+configuration includes agent-cat, no command-line option is needed. For a
+standalone checkout, see [Getting started](doc/getting-started.md).
 
 `/wf review` reviews the uncommitted change of the project. Three reviewers
 read the diff at the same time, an editor writes one report, a critic checks the

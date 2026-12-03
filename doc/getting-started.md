@@ -28,15 +28,17 @@ bin/agent-cat list
 
 ## 2. Start Pi with the extension
 
-Start Pi in the directory of the project that the workflow should work on.
+If the Pi configuration includes agent-cat, start `pi` in the project directory
+and type `/wf`. Load the extension only once so its commands have their usual
+names. To try a checkout when no copy is installed, start Pi as follows:
 
 ```sh
 cd /path/to/project
 pi -e /path/to/agent-cat/ext-pi/src/index.ts
 ```
 
-To load the extension in every session, add its path to the `extensions` list
-of `~/.pi/agent/settings.json`.
+To try a checkout's workflows with an already installed extension, use
+`AGENT_CAT=/path/to/agent-cat/bin/agent-cat pi` instead.
 
 ## 3. Run a workflow
 
@@ -112,5 +114,21 @@ summarize topic = do
       {notes}|])
 ```
 
-The next `/wf` rebuilds the engine and offers the new workflow. The manual in
-`doc/agent-cat.texi` lists every name of the authoring surface.
+For this example, save the module as `workflow/Summarize.hs` and list
+`Summarize` under `exposed-modules` in `agentic.cabal`. Import
+`Summarize (summarize)` in `workflow/Catalogue.hs` and add this element to
+`catalogue`:
+
+```haskell
+Entry "summarize" "Summarize a topic in this project." "topic" summarize
+```
+
+Run `bin/agent-cat list` from the checkout to build and check the catalogue.
+With the checkout launcher selected, `/wf` offers `summarize` on its next
+invocation. `/wf summarize parsing` passes `parsing` to the workflow.
+
+To deliver the catalogue through Nix, commit the module, its Cabal entry, and
+its catalogue entry together. `nix build .#agent-cat` produces both
+`result/bin/agent-cat` and `result/ext-pi/src/index.ts`. Publish the revision,
+update the agent-cat pin in the consuming Pi configuration, and rebuild it.
+After activation, a new Pi session uses that catalogue without a checkout.

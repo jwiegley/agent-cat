@@ -370,16 +370,19 @@ The reply of a command also has its @code{exit} status.  A reply with an
 @node The Pi Extension
 @chapter The Pi Extension
 
-The extension is loaded with the @option{-e} option of Pi, or from the
-@code{extensions} list of the Pi settings.
+Pi loads the extension from its installed configuration, from the
+@code{extensions} list in its settings, or from an explicit @option{-e}
+option. Load it once in a session. For a checkout without an installed copy,
+use the following command.
 
 @example
 pi -e /path/to/agent-cat/ext-pi/src/index.ts
 @end example
 
-It runs the launcher @file{bin/agent-cat} of its checkout.  The launcher
-builds the engine when its sources changed, and then runs it.  The
-environment variable @env{AGENT_CAT} names an installed engine instead.
+The executable @file{bin/agent-cat} is relative to the root that contains
+@file{ext-pi}. In a Nix build it is the compiled catalogue. In a checkout it
+is a launcher that builds the catalogue as needed. The environment variable
+@env{AGENT_CAT} names an executable to use in its place.
 
 @section Commands
 

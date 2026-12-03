@@ -13,9 +13,8 @@
 
         ghc = pkgs.haskellPackages.ghcWithPackages (p: [ p.aeson ]);
 
-        # The engine reads only these files, so a commit to the documentation
-        # or to the Lean model keeps the derivation unchanged.
-        engineSource = pkgs.lib.fileset.toSource {
+        # The package contains the compiled workflow catalogue and its Pi extension.
+        packageSource = pkgs.lib.fileset.toSource {
           root = ./.;
           fileset = pkgs.lib.fileset.unions [
             ./agentic.cabal
@@ -24,13 +23,15 @@
             ./engine
             ./workflow
             ./test
+            ./ext-pi/package.json
+            ./ext-pi/src
           ];
         };
 
         agent-cat = pkgs.stdenv.mkDerivation {
           pname = "agent-cat";
           version = "0.2.0.0";
-          src = engineSource;
+          src = packageSource;
           nativeBuildInputs = [ ghc pkgs.cabal-install ];
           LANG = "C.UTF-8";
           dontConfigure = true;
@@ -46,8 +47,11 @@
             runHook preInstall
             install -D -m 0755 "$(cabal --store-dir="$TMPDIR/cabal-store" --active-repositories=:none \
               list-bin --offline --builddir="$TMPDIR/dist" exe:agent-cat)" "$out/bin/agent-cat"
+            mkdir -p "$out/ext-pi"
+            cp -R ext-pi/package.json ext-pi/src "$out/ext-pi/"
             runHook postInstall
           '';
+          passthru.extensionPath = "ext-pi/src/index.ts";
           meta.mainProgram = "agent-cat";
         };
       in {

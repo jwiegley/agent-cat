@@ -5,13 +5,14 @@ engine as a subprocess, serves each question of the run, and shows every step.
 
 ## Start
 
-```sh
-pi -e /path/to/agent-cat/ext-pi/src/index.ts
-```
+Start `pi` in the project where the workflow should run. A Pi configuration
+that includes this extension loads it at startup. For a checkout with no
+installed copy, use `pi -e /path/to/agent-cat/ext-pi/src/index.ts`.
 
-The extension runs `bin/agent-cat` of its checkout, which builds the engine
-when its sources changed. The variable `AGENT_CAT` names an installed engine
-instead.
+The extension runs `bin/agent-cat` relative to the package root. In a Nix
+build this is the compiled engine. In a checkout it is a launcher that builds
+the engine as needed. Set `AGENT_CAT` to an absolute executable path to use a
+different catalogue with the same extension.
 
 ## Commands
 

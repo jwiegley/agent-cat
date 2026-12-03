@@ -16982,6 +16982,21 @@ Folds report item 1 + review finding 5: no theorem relates the two meanings; nee
 
 Interior -> ClosureOperator on the order dual; Pareto -> Mathlib's Prod Preorder/PartialOrder instances + Set.Pareto? (check); LastOpt -> check Mathlib Option algebra; Env.pin -> Function.update; FreeMonoid for panel keys. Trace/Mazurkiewicz likely stays (verify Mathlib lacks trace monoids; FreeMonoid + Con(gruence) machinery may still simplify the quotient).
 
+* DONE [#C] Publish the DSL workflows and Pi extension together
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-qvmf
+:LABELS:   []
+:ISSUE_TYPE: task
+:CREATED:  [2026-12-03 Thu 11:55]
+:MODIFIED: [2026-12-03 Thu 11:58]
+:CREATED_BY: johnw
+:FINISHED: [2026-12-03 Thu 11:58]
+:CLOSE_REASON: The Nix output contains ext-pi and bin/agent-cat. The guide example was built, selected in Pi and run to completion. Both release lines are retained.
+:SOURCE_REPO: .
+:ORIGINAL_SIZE: 0
+:END:
+
 * DONE [#D] caseT: k-ary verdict branching
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17
