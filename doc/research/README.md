@@ -11,6 +11,7 @@ the tests, the root `README.md`, and the Texinfo manual in
 
 | Record | What it is |
 |---|---|
+| `reduction-plan.md` | The record of the reduction of December 2026 to a workflow engine for the Pi extension: the baseline, what was kept, what was deleted, and the order of the work. `../design.md` states the architecture that resulted, and it overtakes the records below where they describe the execution side. |
 | `connection.md` | The design of record for the connection between the Haskell implementation and the Lean model. It explains why the project chose reimplementation with conformance testing over extraction, a foreign-function interface, or a subprocess oracle, and it defines the boundary, the request schema, and the corpus that followed. |
 | `request-intent-representation.md` | The ruling that places execution intent in the executable `Plan` as `Request = Q × Intent`. It gives the erasing denotation, the operational policies, the alternatives, and the evidence ceilings. |
 | `isaac-workflows.md` | How the incite workflows were read, priced, and ported into the authoring surface, and the decisions D1 through D8 that shaped its vocabulary. |
