@@ -3,8 +3,8 @@
 This file states the conventions that govern changes to agent-cat. Each source
 directory carries its own `AGENTS.md` with the rules for that directory, and
 this file holds the rules that apply everywhere. The `README.md` describes
-what the repository is, and the Texinfo manual in `doc/agent-cat.texi` is the
-reference for the authoring surface and the runner.
+what the repository is, `doc/design.md` states the architecture, and the
+Texinfo manual in `doc/agent-cat.texi` is the reference.
 
 ## Method
 
@@ -17,46 +17,46 @@ for the same reason.
 
 Standard structure is preferred to bespoke vocabulary. Where Mathlib or the
 Haskell base libraries supply a lawful structure, the model uses it, and laws
-are inherited through morphisms rather than asserted. Agreement between this
-design and the seed implementations agent-functor and incite counts as evidence
-of contamination and not as justification. Implementation precedent is not
-cited in support of a specification decision.
+are inherited through morphisms rather than asserted. Implementation precedent
+is not cited in support of a specification decision.
 
 Progress on the mathematics is reported as theorem statements with their axiom
 footprints. Process and tracking updates belong in the issue tracker.
 
+## Scope
+
+agent-cat serves one operator through one front end, the Pi extension. The
+Haskell code stays small and plain. It keeps the state of a run in memory, and
+it adds no second front end, no service, and no store. A change that adds a
+layer states which workflow needs it.
+
 ## Examples and surfaces
 
-An example file contains exactly what a user writes. It contains no vocabulary
-tables, no read-outs, and no runner machinery. Any definition that an example
-forces on its author is a library gap, and the fix belongs in the library. A
-keyword in the authoring surface either says what it means or does not exist.
+A workflow file contains exactly what an author writes. It contains no
+vocabulary tables, no read-outs, and no engine machinery. Any definition that a
+workflow forces on its author is a library gap, and the fix belongs in the
+library. A name in the authoring surface either says what it means or does not
+exist.
 
 ## Building
 
-A user installs the runner with `nix profile add .#agentic-run`, as
-`doc/getting-started.md` states. The Nix development shells are the only
-supported environments for a maintainer. The checkout tracks no `.envrc`, so
-write one that holds `use flake` in the root, and one that holds `use flake
-path:../model` in `model` and in `bisim`, and run `direnv allow .` once in each
-directory. The Haskell workspace builds from the repository root with
-`direnv exec . test/cabal.sh build all`. The Lean model builds with
-`(cd model && direnv exec . lake build)`, and the conformance oracle builds
-with the model shell in `bisim`. Never run two
-full Lean builds at once. `model/Agentic/Core/DslFlagship.lean` proves its
-theorems by running the checker inside the kernel, which takes minutes of wall
-clock and several gigabytes of memory.
+The Nix development shells are the only supported environments. The checkout
+tracks no `.envrc`, so write one that holds `use flake` in the root, and one
+that holds `use flake path:../model` in `model` and in `bisim`, and run
+`direnv allow .` once in each directory. The Haskell workspace builds from the
+repository root with `direnv exec . test/cabal.sh build all`. The Lean model
+builds with `(cd model && direnv exec . lake build)`, and the oracle builds
+with the model shell in `bisim`. Never run two full Lean builds at once.
+`model/Agentic/Core/DslFlagship.lean` proves its theorems by running the
+checker inside the kernel, which takes minutes of wall clock and several
+gigabytes of memory.
 
-After a change, run the gates that own the changed layer. The deterministic
-gates are `bisim/ci/tier0.sh`, `cli/ci/policies.sh`, `cli/ci/examples.sh`,
-`cli/ci/routing-config.sh`, `engine/acp/ci/acp.sh`,
-`engine/agent-deck/ci/deck.sh`, `engine/decisions/ci/decisions.sh`, and
-`engine/decisions/ci/triage.sh`. The script `bisim/ci/tier1.sh` requires a
-prebuilt oracle and refuses to build one. The scripts
-`engine/acp/ci/route-live.sh` and `engine/decisions/ci/route-live.sh` contact
-paid backends, and an operator runs them only by explicit choice. The
-documentation gates are `make -C doc check` and `make -C doc check-haskell`. A
-change to the frozen corpus under `bisim/corpus/` is a change to the
+After a change, run the gates that own the changed layer. `bisim/ci/tier0.sh`
+builds the Haskell workspace and runs the conformance test and the engine test.
+`bisim/ci/tier1.sh` recomputes the frozen corpus with a prebuilt generator and
+refuses to build one. `ext-pi/ci/check.sh` checks the types of the extension
+and runs its tests. `make -C doc check` builds the manual and checks its prose.
+A change to the frozen corpus under `bisim/corpus/` is a change to the
 specification, and it is reviewed as one.
 
 ## Documentation
