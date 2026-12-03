@@ -96,3 +96,13 @@ bisim/ci/tier0.sh                         # the conformance test and the engine 
 ext-pi/ci/check.sh                        # the extension
 make -C doc check                         # the manual
 ```
+
+With the flake inputs and package dependencies already present, check the Nix
+package with a sandboxed, offline build:
+
+```sh
+direnv exec . nix flake check --offline --option sandbox true --option sandbox-fallback false
+```
+
+The check builds the engine, runs its catalogue, and checks the installed Pi
+extension against the source.

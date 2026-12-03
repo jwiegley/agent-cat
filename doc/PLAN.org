@@ -3036,6 +3036,24 @@ Non-blocking findings of fess audit fess/pd-PD22-r1.md (2026-10-02) on subtask P
 
 Implementer limitations recorded with PD22: choose-recovery through wf-control has offline listing coverage only, the live check covers steer, redirect, retry and cancel; the views step pacing works around the fixed limit of 30 ordinary mutations per minute per client in Agentic.Manager.Client, and no limit was changed; the tui-controls mode was not run. No security hardening was added, per the 2026-09-30 direction.
 
+* DONE [#B] Build the Nix package without a Cabal repository
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-8dea
+:LABELS:   []
+:ISSUE_TYPE: bug
+:CREATED:  [2026-12-03 Thu 12:40]
+:MODIFIED: [2026-12-03 Thu 12:44]
+:CREATED_BY: johnw
+:FINISHED: [2026-12-03 Thu 12:44]
+:CLOSE_REASON: Repository-free Cabal config fixes the sandbox build and list-bin. Offline sandbox flake check builds and verifies the engine and extension; tier 0, extension and manual checks pass.
+:SOURCE_REPO: feature-agent-cat
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-cat
+:ORIGINAL_SIZE: 0
+:END:
+
+A fresh Cabal home may bootstrap its repository inside the Nix sandbox despite offline flags. Supply a repository-free config to the package build and list-bin, and check the installed package.
+
 * DONE [#C] Complete the native Pi workflow client
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17
