@@ -29810,15 +29810,17 @@ HIGH (validated, machine-checked): at Cost with mA=d=fin 0, mB=fin 3, all of fin
 :ORIGINAL_SIZE: 0
 :END:
 
-* DOING [#C] Trim agent-cat to Pi workflow authoring and Lean semantics
+* DONE [#C] Trim agent-cat to Pi workflow authoring and Lean semantics
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17
 :ID:       acat-zxfl
 :LABELS:   []
 :ISSUE_TYPE: chore
 :CREATED:  [2026-12-03 Thu 14:00]
-:MODIFIED: [2026-12-03 Thu 14:00]
+:MODIFIED: [2026-12-03 Thu 14:16]
 :CREATED_BY: johnw
+:FINISHED: [2026-12-03 Thu 14:16]
+:CLOSE_REASON: Removed old product docs, runtime tests, duplicate JSONL writer and checkout auto-build. Retained the full DSL and the Lean model, probes, oracle and corpus. Offline package, archived suites, Lean builds and all 58 frozen cases passed. The HOWTO Greeting example ran in Pi and returned Hello, Ada!.
 :SOURCE_REPO: feature-agent-cat
 :SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-cat
 :ORIGINAL_SIZE: 0
