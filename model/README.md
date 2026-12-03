@@ -55,19 +55,10 @@ verification are explicit environment hypotheses. Stored labels provide none
 of those hypotheses. The model proves neither physical liveness nor byte
 durability, and it does not prove equality of independently executed workflows.
 
-The storage equation `decode(stepStorage(s, e)) = stepManager(decode(s), e)`
-remains an implementation obligation. This package has no SQLite `stepStorage`
-to which that equation could apply. The proved refinement concerns abstract
-finite-map materialization. Runtime ingestion, storage realization, lifecycle
-and authorization coverage, and their conformance bridge remain separate
-obligations rather than consequences of the abstract proofs. The manager
-conformance lane of WM-040, in `../bisim/manager` with the gate
-`../bisim/ci/manager.sh`, now provides the implementation comparison. It
-proves that executable deciders equal the transitions of this model, and it
-compares the admission policy, retained cases and stored manager histories
-of the implementation with those deciders. It does not prove the storage
-equation for every store, and it makes no claim about the HTTP service, the
-SQLite commit, process containment or engine effects.
+This repository holds no realization of the coordination model. The model
+stays as mathematics, and the storage equation
+`decode(stepStorage(s, e)) = stepManager(decode(s), e)` is an obligation of any
+future realization.
 
 `test/ManagerChecks.lean` supplies positive mathematical witnesses and refusal
 cases. It also checks the following exact axiom footprints with `#guard_msgs`.
@@ -87,7 +78,7 @@ The complete theorem statements are beside their proofs in the modules above.
 
 `lean-toolchain` pins Lean 4.30.0, and `lakefile.toml` together with
 `lake-manifest.json` pins Mathlib v4.30.0. The model depends on no Haskell,
-runtime, engine, CLI, or extension code. The conformance package under
+engine, or extension code. The conformance package under
 `../bisim` depends on this one by a local Lake path, and the model never
 imports it.
 

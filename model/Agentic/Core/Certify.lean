@@ -259,11 +259,11 @@ theorem Plan.runCertified_certified {A : Type} [DecidableEq A] (o : Oracle Id)
 /-! ## Where the `IO` entry point went
 
 `execCertifiedIO` stood here: `Agentic.Core.execIO` with the warrant attached.
-It is gone with the transport it opened (`Agentic/Core/Acp.lean`), and nothing
+It is gone with the transport it opened, and nothing
 above it moved — `Plan.runCertified` is monad-polymorphic, so a runner that
-supplies its own `Oracle m` gets the same wrapper and the same warrant. The
-certificate layer is what `agentic-run` on the Haskell side ports; this file is
-its reference, and the two `#print axioms` above are the property being ported.
+supplies its own `Oracle m` gets the same wrapper and the same warrant. This
+file is the reference for a certificate layer on the Haskell side, and the two
+`#print axioms` above are the property such a layer ports.
 -/
 
 end Agentic.Core

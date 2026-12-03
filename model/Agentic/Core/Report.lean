@@ -528,8 +528,8 @@ def Table.render (t : Table) : List String :=
 its value, its log, the replayed transcript, the certificate, the coverage
 verdict, and the per-turn and per-permission observations the `IO` layer made.
 Every consumer of it was the Lean runtime (the command line, the MCP server, the
-demo), and two of its fields were typed in `Agentic/Core/Acp.lean`, which is
-gone. `agentic-run` on the Haskell side reports its own runs.
+demo), and two of its fields were typed in a transport module, which is
+gone. The engine on the Haskell side reports its own runs.
 
 Nothing above this line moved, and the report was never more than a record of
 things proved above it: the transcript is `Plan.trace (worldOf table) p Env.nil`,

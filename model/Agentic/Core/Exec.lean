@@ -60,9 +60,9 @@ this file is an `axiom`; the trust boundary is *documented*, never asserted as a
 proposition. An adapter that lies merely exhibits a different world, and
 `execM_adequacy` quantifies over all of them.
 
-**Where the transport went.** The Lean ACP and `agent-deck` transports, the
+**Where the transport went.** The Lean transports, the
 `Oracle IO` over them (`Exec.oracle`) and the entry points `exec`/`execIO` are
-gone: `agentic-run` on the Haskell side is the runner, and this module is the
+gone: the engine on the Haskell side is the runner, and this module is the
 reference its `Decode`, `norm`, `attempt` and `answerSpec` are ported from. What
 is pinned by `bisim/corpus/` — through `bisim/lean/Conformance.lean`'s string
 layer — is exactly the trusted base: `norm`, `words`, `decodeVerdict` and
@@ -508,25 +508,16 @@ structure Selected where
 everything that determines the reply and was *not* already said over the
 protocol, the answer format, then the words.
 
-**Where the scope goes, and why.** A question's scope is two axes, and ACP v1
-has a call for each — which is a correction of what this file used to say:
+**Where the scope goes, and why.** A question's scope is two axes, and a
+transport may have a call that selects each of them: one that sets the mode of
+a session, and one that sets its model.
 
-* the **mode** axis is `session/set_mode`, which claude implements and codex
-  answers `-32602` to;
-* the **model** axis is `session/set_config_option` with `configId := "model"`,
-  which is in the ACP 1.3.0 schema (`SetSessionConfigOptionRequest`) and which
-  *both* real adapters implement. This file previously claimed that selecting a
-  model "would be guessing" because ACP defines no `session/set_model`. The
-  second half of that is true and the conclusion was wrong: `session/set_model`
-  does not exist, and `session/set_config_option` does.
-
-The rule is unchanged — *select via the protocol where the protocol says how,
-otherwise say it in words* — but the protocol now says how for both axes, so the
-header carries an axis only when the call for it was not made or was refused.
-That fallback is not hypothetical: it is the only way the same question can be
-put to codex (no `set_mode`) and to a stub (neither call) without a scope
-operator silently becoming a no-op at runtime while remaining meaningful in the
-semantics.
+The rule is *select via the protocol where the protocol says how, otherwise say
+it in words*, so the header carries an axis only when the call for it was not
+made or was refused. That fallback is not hypothetical: it is the only way the
+same question can be put to a transport that has one call, and to a stub that
+has neither, without a scope operator silently becoming a no-op at runtime
+while remaining meaningful in the semantics.
 
 `draw` is in the header whenever it is nonzero, because a resample is a
 *different question* (§3 q1) and the addressee is entitled to know that it is
@@ -559,8 +550,8 @@ in this file quantifies over all of them.
 **What used to be here.** This structure carried a second half — a permission
 policy, protocol-level scope selection, model aliases, a fresh session per
 question, per-turn reporting — and every field of it was a policy about a *wire*
-that this package no longer owns. The Lean ACP and `agent-deck` transports are
-gone; `agentic-run` on the Haskell side is the runner. What is left below is the
+that this package no longer owns. The Lean transports are
+gone; the engine on the Haskell side is the runner. What is left below is the
 part that was never about a wire: render the question, read the reply, and if the
 trusted base cannot read it, say so and ask again — and if it still cannot,
 abandon the run rather than invent an answer. A transport supplies the bytes
@@ -657,7 +648,7 @@ def askDecoding (st : Settings) (put : Say) (c : Code) (q : Request c) : IO (El 
 
 /-! ## Where the entry points went
 
-The live Lean entry points departed with ACP/deck transports. `SemanticExec` now
+The live Lean entry points departed with the Lean transports. `SemanticExec` now
 owns bare-Q `Oracle`/`Plan.execWith` and adequacy; `AnnotatedExec` owns the
 sequential intent-bearing reference. Production Haskell realizes the annotated
 Plan under empirical gates. Nothing here upgrades pipe behavior to a theorem.
