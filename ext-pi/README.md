@@ -50,8 +50,7 @@ note, and the latest steps. Each finished step is appended to the conversation
 as an entry that expands to its full prompt and response. The inspector shows
 the list of steps beside the selected step, with its prompt, the tool calls of
 its agent, its response, and the answer that the engine read. The result of the
-run is sent to the conversation as a message. Every event of a run is also
-written to `~/.pi/agent/agent-cat/runs/`.
+run is sent to the conversation as a message.
 
 ## Sources
 

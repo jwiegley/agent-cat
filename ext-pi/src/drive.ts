@@ -27,8 +27,6 @@ export interface DriveOptions {
   serve(step: Step, signal: AbortSignal): Promise<Reply>;
   /** Called after every change to the run. */
   onChange(step?: Step): void;
-  /** Called with every event of the engine, for the record of the run. */
-  onEvent?(event: EngineEvent): void;
 }
 
 export function drive(options: DriveOptions): Driver {
@@ -51,7 +49,6 @@ export function drive(options: DriveOptions): Driver {
     } catch {
       return;
     }
-    options.onEvent?.(event);
     const step = reduce(run, event, Date.now());
     options.onChange(step);
     if (event.event === "ask" && step) {

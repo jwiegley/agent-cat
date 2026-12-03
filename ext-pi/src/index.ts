@@ -2,11 +2,10 @@
 // questions of a run, and shows every step of the run.
 
 import { execFile } from "node:child_process";
-import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { type ExtensionAPI, type ExtensionContext, getAgentDir } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { type Driver, drive } from "./drive.ts";
 import { Host } from "./host.ts";
@@ -48,9 +47,6 @@ export default function agentCat(pi: ExtensionAPI): void {
 
   const start = async (ctx: ExtensionContext, name: string, argument: string) => {
     if (driver?.run.state === "running") return ctx.ui.notify(`The workflow ${driver.run.name} is still running. /wf-stop stops it.`, "warning");
-    const logDir = join(getAgentDir(), "agent-cat", "runs");
-    mkdirSync(logDir, { recursive: true });
-    const log = join(logDir, `${new Date().toISOString().replace(/[:.]/g, "-")}-${name}.jsonl`);
     const recorded = new Set<number>();
     const host = new Host(ctx, () => latest && show(ctx, latest));
     const started = drive({
@@ -59,7 +55,6 @@ export default function agentCat(pi: ExtensionAPI): void {
       argument,
       cwd: ctx.cwd,
       serve: (step, signal) => host.serve(step, signal),
-      onEvent: (event) => appendFileSync(log, `${JSON.stringify(event)}\n`),
       onChange: (step?: Step) => {
         // A finished step becomes an entry of the conversation, once.
         if (step && step.state !== "running" && !recorded.has(step.id)) {
@@ -78,7 +73,7 @@ export default function agentCat(pi: ExtensionAPI): void {
     timer = undefined;
     show(ctx, run);
     // The result enters the conversation, so the operator can work with it.
-    pi.sendMessage({ customType: "agent-cat-result", content: report(run), display: true, details: { log } });
+    pi.sendMessage({ customType: "agent-cat-result", content: report(run), display: true });
   };
 
   pi.registerEntryRenderer<Step>("agent-cat-step", (entry, { expanded }, theme) => {

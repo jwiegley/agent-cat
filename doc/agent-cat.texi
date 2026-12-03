@@ -450,8 +450,7 @@ selected.
 @end multitable
 
 When a run ends, its result is sent to the conversation as a message, so the
-operator can continue to work with it.  The extension also writes every event
-of a run to a file under @file{~/.pi/agent/agent-cat/runs/}.
+operator can continue to work with it.
 
 @node Conformance
 @chapter Conformance

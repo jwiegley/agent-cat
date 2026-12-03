@@ -219,8 +219,6 @@ calls of its agent, its response as it streams, the decoded answer, the model,
 and the token usage. The result of a finished run is sent to the conversation
 as a message, so the operator can continue to work with it.
 
-The extension also writes every event of a run to
-`~/.pi/agent/agent-cat/runs/RUN.jsonl` as a record.
 
 ## 6. Conformance
 

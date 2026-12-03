@@ -29810,6 +29810,22 @@ HIGH (validated, machine-checked): at Cost with mA=d=fin 0, mB=fin 3, all of fin
 :ORIGINAL_SIZE: 0
 :END:
 
+* DOING [#C] Trim agent-cat to Pi workflow authoring and Lean semantics
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-zxfl
+:LABELS:   []
+:ISSUE_TYPE: chore
+:CREATED:  [2026-12-03 Thu 14:00]
+:MODIFIED: [2026-12-03 Thu 14:00]
+:CREATED_BY: johnw
+:SOURCE_REPO: feature-agent-cat
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-cat
+:ORIGINAL_SIZE: 0
+:END:
+
+Retain the full Haskell DSL and Lean conformance artifacts. Retire runtime tests, old manuals and records, the separate Pi run log, and checkout auto-build. Verify a new workflow following HOWTO.md.
+
 * DONE [#C] Flatten workflow package sources
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17
