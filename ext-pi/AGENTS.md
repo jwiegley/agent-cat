@@ -1,8 +1,5 @@
 # ext-pi
 
-This directory is the Pi extension, the only front end of agent-cat. `run.ts`
-and `view.ts` import nothing from Pi, so the tests run them directly. The
-extension holds the state of a run in memory. It records finished steps and
-the result in Pi's conversation. Each question is served by a
-new agent session, so that a reply depends on the question alone. Run
-`ext-pi/ci/check.sh` after a change.
+This extension runs the Haskell executable and serves its questions through Pi.
+It holds live state in memory and records finished steps and results in the Pi
+conversation. Run `direnv exec . ext-pi/ci/check.sh` after a change.

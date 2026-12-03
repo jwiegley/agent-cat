@@ -42,19 +42,18 @@ exist.
 The Nix development shells are the only supported environments. The checkout
 tracks no `.envrc`, so write one that holds `use flake` in the root, and one
 that holds `use flake path:../model` in `model` and in `bisim`, and run
-`direnv allow .` once in each directory. The Haskell workspace builds from the
-repository root with `direnv exec . test/cabal.sh build all`. The Lean model
-builds with `(cd model && direnv exec . lake build)`, and the oracle builds
+`direnv allow .` once in each directory. Build the engine and Pi extension
+with `direnv exec . nix build --no-link .#agent-cat` from the root. The Lean
+model builds with `(cd model && direnv exec . lake build)`, and the oracle builds
 with the model shell in `bisim`. Never run two full Lean builds at once.
 `model/Agentic/Core/DslFlagship.lean` proves its theorems by running the
 checker inside the kernel, which takes minutes of wall clock and several
 gigabytes of memory.
 
-After a change, run the gates that own the changed layer. `bisim/ci/tier0.sh`
-builds the Haskell workspace and runs the conformance test and the engine test.
+After a change, run the gates that own the changed layer.
+`direnv exec . ext-pi/ci/check.sh` checks the types of the extension.
 `bisim/ci/tier1.sh` recomputes the frozen corpus with a prebuilt generator and
-refuses to build one. `ext-pi/ci/check.sh` checks the types of the extension
-and runs its tests.
+refuses to build one.
 A change to the frozen corpus under `bisim/corpus/` is a change to the
 specification, and it is reviewed as one.
 

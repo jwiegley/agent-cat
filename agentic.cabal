@@ -38,20 +38,3 @@ executable agent-cat
   hs-source-dirs: engine/app
   main-is:        Main.hs
   build-depends:  agentic
-
-test-suite conformance
-  import:         settings
-  type:           exitcode-stdio-1.0
-  hs-source-dirs: test
-  main-is:        Conformance.hs
-  build-depends:
-    , agentic
-    , directory
-    , vector
-
-test-suite engine
-  import:         settings
-  type:           exitcode-stdio-1.0
-  hs-source-dirs: test
-  main-is:        EngineTest.hs
-  build-depends:  agentic

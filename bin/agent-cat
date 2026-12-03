@@ -1,8 +1,0 @@
-#!/usr/bin/env bash
-# Build the engine of this checkout if its sources changed, and run it. The
-# build output goes to the error stream, so the output of the engine is clean.
-set -euo pipefail
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-cabal() { (cd "$root" && direnv exec . test/cabal.sh "$@"); }
-cabal build -v0 exe:agent-cat >&2
-exec "$(cabal list-bin -v0 exe:agent-cat 2>/dev/null | tail -1)" "$@"
