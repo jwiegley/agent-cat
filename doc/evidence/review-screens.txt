@@ -1,0 +1,132 @@
+The widget during the run, with three reviewers at work:
+
+ ✓  1 $ git diff HEAD text 0:00 → diff --git c/stats.py w/stats.py index b355de5..b72e60a 100644 --- c/stats.p…
+ ▶ review running 0:08 · 1/4 steps
+   Three reviewers read the change
+   ✓  1 $ git diff HEAD text 0:00 → diff --git c/stats.py w/stats.py index b355de5..b72e60a 100644 --- c/stats.py +++ w/stats.py @@ -1,5 +1,9 @@ def…
+   ⠴  2 model correctness text 0:07 → working
+   ⠴  3 model simplicity text 0:07 → bash {"command":"ls /private/tmp/acat/demo 2>/dev/null; ls /private/tmp/acat/demo/c /private/tmp/acat/demo/w 2>…
+   ⠴  4 model evidence text 0:07 → working
+   /wf-view inspects every step · /wf-stop stops the run
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/private/tmp/acat/demo (main)
+0.0%/98k (auto)                                                               (nyx) g3mjym7raqj6147biq46zxym32gyda9g-Qwen3.8-27B-exl3-6fe61ad • medium
+wf review: 3 running
+
+The inspector during the run, on a running step:
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  · Reading the uncommitted change             │ Step 4 model evidence
+  ✓  1 $ git diff HEAD text 0:00 → diff --git… │ answers text · consult · running · 0:16
+  · Three reviewers read the change            │ served by nyx/g3mjym7raqj6147biq46zxym32gyda9g-Qwen3.8-27B-exl3-6fe61ad
+  ✓  2 model correctness text 0:16 → w/stats.… │
+  ⠴  3 model simplicity text 0:16 → read {"pa… │ ── prompt ──────────────────────────────
+▌ ⠴  4 model evidence text 0:16 → find {"patt… │ You review a change to a software project. Read the diff below, and read
+                                               │ the files around it where that helps. Report only claims without evidence: changed behavior that no
+                                               │ test or check covers.
+                                               │ The author asks for particular attention to: edge cases
+                                               │ List each finding on one line as `file:line: finding`. Reply NONE if you
+                                               │ have no finding.
+                                               │
+                                               │ diff --git c/stats.py w/stats.py
+                                               │ index b355de5..b72e60a 100644
+                                               │ --- c/stats.py
+                                               │ +++ w/stats.py
+                                               │ @@ -1,5 +1,9 @@
+                                               │  def mean(xs):
+                                               │      """Return the arithmetic mean of a non-empty list."""
+                                               │ -    if not xs:
+                                               │ -        raise ValueError("mean of an empty list")
+                                               │      return sum(xs) / len(xs)
+                                               │ +
+                                               │ +
+                                               │ +def median(xs):
+                                               │ +    """Return the median of a list."""
+                                               │ +    ys = sorted(xs)
+                                               │ +    return ys[len(ys) // 2]
+                                               │
+                                               │
+                                               │ Reply with the text itself and nothing else.
+                                               │
+                                               │ ── activity ────────────────────────────
+                                               │ ls {"path":"/private/tmp/acat/demo"}
+                                               │ find {"pattern":"*","path":"/private/tmp/acat/demo"}
+/private/tmp/acat/demo (main)
+0.0%/98k (auto)                                                               (nyx) g3mjym7raqj6147biq46zxym32gyda9g-Qwen3.8-27B-exl3-6fe61ad • medium
+
+The inspector on a decision step of the revised run:
+
+   ✓  8 model critic verdict 0:15 → objects: I verified every claim in the report against the diff and the working tree:; - `median([1, 2, 3, 4])` →…
+▶ review running 1:31 · 9/10 steps
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  · Reading the uncommitted change             │ Step 8 model critic
+  ✓  1 $ git diff HEAD text 0:00 → diff --git… │ answers verdict · consult · done · 0:15
+  · Three reviewers read the change            │ served by nyx/g3mjym7raqj6147biq46zxym32gyda9g-Qwen3.8-27B-exl3-6fe61ad · 35181 tokens
+  ✓  2 model correctness text 0:16 → w/stats.… │
+  ✓  3 model simplicity text 0:21 → NONE       │ ── prompt ──────────────────────────────
+  ✓  4 model evidence text 0:24 → stats.py:3:… │ Check this review report against the diff that it reviews. Object if the
+  · The editor writes the report               │ report states a finding that the diff does not support, or if it omits a
+  ✓  5 model editor text 0:06 → # Review Repo… │ serious defect that the diff shows. Give one objection on each line.
+  · The critic checks the report against the … │
+  ✓  6 model critic verdict 0:21 → objects: I… │ <report>
+  ✓  7 model editor text 0:08 → # Review Repo… │ # Review Report
+▌ ✓  8 model critic verdict 0:15 → objects: I… │
+  ✓  9 model editor text 0:14 → # Review Repo… │ This change to `w/stats.py` introduces a functional bug in `median()` (it returns the upper-middle
+  ⠹ 10 model critic verdict 0:04 → bash {"com… │ element for even-length lists instead of the average of the two middle elements, producing wrong
+                                               │ results for half of all inputs) and degrades error handling on empty input: `mean()` now raises
+                                               │ `ZeroDivisionError` instead of the `ValueError` its removed guard produced, silently breaking the
+                                               │ error contract for callers that catch `ValueError`, while `median()` raises a bare `IndexError` with
+                                               │ no guard at all. Neither edge case is covered by any test, so the regressions are unverified.
+                                               │
+                                               │ ## Functional bugs
+                                               │
+                                               │ - **`w/stats.py:9` — `median()` is wrong for even-length lists.** It returns the upper-middle element
+                                               │ instead of the average of the two middle elements (e.g. `median([1, 2, 3, 4])` → `3`, not `2.5`), so
+                                               │ it gives incorrect results for half of all inputs. No test covers this behavior.
+                                               │
+                                               │ ## Error-contract regressions
+                                               │
+                                               │ - **`w/stats.py:3` — `mean()` raises `ZeroDivisionError` instead of `ValueError` on an empty list.**
+                                               │ The docstring ("Return the arithmetic mean of a non-empty list.") does not itself name `ValueError`,
+                                               │ but the removed guard produced it, so the change silently alters the error contract for any caller
+                                               │ catching `ValueError`. No test covers the empty-list behavior.
+                                               │ - **`w/stats.py:9` — `median()` raises a bare `IndexError` on an empty list** (`ys[0]` of an empty
+                                               │ list) instead of a clear error, unlike `mean`'s explicit guard. No test covers this edge case.
+/private/tmp/acat/demo (main)
+0.0%/98k (auto)                                                               (nyx) g3mjym7raqj6147biq46zxym32gyda9g-Qwen3.8-27B-exl3-6fe61ad • medium
+
+The end of the run, with the result in the conversation:
+
+ [agent-cat-result]
+ review done in 0:49 with 7 steps.
+ Review Report
+ Summary
+ The change to stats.py introduces a regression in mean() — it now raises ZeroDivisionError on an empty list instead of the ValueError its docstring
+ promises — and median() computes the wrong value for even-length lists (returning the upper-middle element rather than the average of the two middle
+ elements) while also raising a bare IndexError on empty input. All three issues are untested, so none of the intended or documented behavior is
+ pinned by any test.
+ Findings
+ ### High
+ - stats.py:3 — mean() raises ZeroDivisionError on an empty list. The docstring promises a non-empty-list guard, but the guard was removed. Callers
+   catching ValueError will break. No test covers either outcome.
+ ### Medium
+ - stats.py:9 — median() returns the wrong value for even-length lists. median([1,2,3,4]) returns 3 (the upper-middle element) instead of 2.5 (the
+   average of the two middle elements), deviating from the documented "median." No test pins the intended behavior.
+ ### Low
+ - stats.py:9 — median() raises a bare IndexError on an empty list rather than a meaningful, documented error. No test covers this edge case.
+ ▶ review done 0:49 · 7/7 steps
+   The critic approved the report
+   … 1 earlier steps
+   ✓  2 model correctness text 0:17 → w/stats.py:3: mean() now raises ZeroDivisionError on an empty list instead of the documented ValueError; the d…
+   ✓  3 model simplicity text 0:19 → NONE
+   ✓  4 model evidence text 0:25 → stats.py:3: mean() now raises ZeroDivisionError instead of ValueError on an empty list — the removed guard is a b…
+   ✓  5 model editor text 0:08 → # Review Report ## Summary The change to `stats.py` introduces a regression in `mean()` — it now raises `ZeroDivisi…
+   ✓  6 model critic verdict 0:08 → approve
+   ✓  7 person owner flag 0:09 → no
+   /wf-view inspects every step · /wf-stop stops the run
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/private/tmp/acat/demo (main)
+0.3%/98k (auto)                                                               (nyx) g3mjym7raqj6147biq46zxym32gyda9g-Qwen3.8-27B-exl3-6fe61ad • medium
+wf review: done
