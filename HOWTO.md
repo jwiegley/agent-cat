@@ -22,10 +22,10 @@ The router supplies the eligible models in the current session scope and
 order. Each distinct provider in the requested tier contributes through its
 first eligible model. The first eligible SUPER model judges every round,
 even when it is also a panelist. The first round gathers independent replies
-in parallel. If the judge finds unresolved points, the panel considers its
-synthesis and those points in the next round. The consultation stops on
-agreement or after three rounds. In the latter case the result identifies
-any remaining disagreement.
+in parallel. The judge distinguishes what all contributors agree on from its
+own synthesis and any remaining disagreement. If there is no common ground,
+the judgment says so. The panel receives all three parts when it reconsiders
+the question. The consultation stops on agreement or after three rounds.
 
 The result names the scope, tier, participants, judge, and final round.
 `/wf-view` shows the individual replies. A missing router, empty panel,
