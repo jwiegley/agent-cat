@@ -30,7 +30,9 @@ export class RoutedRun {
 
   bind(tier: unknown): Snapshot {
     if (!isTier(tier) || this.#bound) throw new Error("Invalid or repeated tier request.");
-    const snapshot = this.read();
+    let snapshot: Snapshot;
+    try { snapshot = this.read(); }
+    catch { throw new Error("No authoritative smart-router tier snapshot for this Pi session."); }
     this.#bound = { tier, snapshot };
     return snapshot;
   }
@@ -39,31 +41,34 @@ export class RoutedRun {
 
   async serve(step: Step, signal: AbortSignal, changed: (step: Step) => void): Promise<Reply> {
     const ref = step.model;
+    const fail = (reason: string): Reply => ({ error: `${ref ?? "unassigned model"}: ${reason}` });
     try {
-      if (!this.#bound || !ref || step.party.kind !== "model") throw new Error("expected a provider-qualified panel or judge question");
-      if (signal.aborted) throw new Error("stopped");
+      if (!this.#bound || !ref || step.party.kind !== "model") return fail("expected a provider-qualified panel or judge question");
+      if (signal.aborted) return fail("stopped");
       const { snapshot, tier } = this.#bound;
-      const live = this.read();
-      if (live.scope !== snapshot.scope) throw new Error(`scope changed from ${snapshot.scope} to ${live.scope}`);
+      let live: Snapshot;
+      try { live = this.read(); } catch { return fail("smart-router scope or tiers are unreadable"); }
+      if (live.scope !== snapshot.scope) return fail(`scope changed from ${snapshot.scope} to ${live.scope}`);
       const required = [tier, "super" as const].filter((t) => snapshot.tiers[t].includes(ref));
-      if (!required.length || !required.every((t) => live.tiers[t].includes(ref))) throw new Error("no longer eligible in the assigned tier");
+      if (!required.length || !required.every((t) => live.tiers[t].includes(ref))) return fail("no longer eligible in the assigned tier");
       const sep = ref.indexOf("/");
       const model = this.ctx.modelRegistry.find(ref.slice(0, sep), ref.slice(sep + 1));
-      if (!model || `${model.provider}/${model.id}` !== ref) throw new Error("physical model not registered");
+      if (!model || `${model.provider}/${model.id}` !== ref) return fail("physical model not registered");
       step.usedModel = ref;
       // A single physical request, with no tools, aliases, conversation history or session recovery.
       const stream = this.ctx.modelRegistry.streamSimple(model, { messages: [{ role: "user", content: step.send, timestamp: Date.now() }] }, { signal, maxRetries: 0 });
       for await (const event of stream) if (event.type === "text_delta") { step.stream += event.delta; changed(step); }
       const answer = await stream.result();
-      if (answer.provider !== model.provider || answer.model !== model.id) throw new Error("reply did not come from the selected model");
-      if (answer.stopReason !== "stop") throw new Error(answer.errorMessage || `model stopped with ${answer.stopReason}`);
+      if (answer.provider !== model.provider || answer.model !== model.id) return fail("reply did not come from the selected model");
+      if (answer.stopReason !== "stop") return fail(signal.aborted ? "stopped" : "provider did not complete the request");
       const text = answer.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");
-      if (!text.trim()) throw new Error("empty contribution");
+      if (!text.trim()) return fail("empty contribution");
       step.tokens = answer.usage.totalTokens;
       step.cost = answer.usage.cost.total;
       return { text };
-    } catch (error) {
-      return { error: `${ref ?? "unassigned model"}: ${error instanceof Error ? error.message : String(error)}` };
+    } catch {
+      // Provider exceptions can contain credentials or request headers.
+      return fail(signal.aborted ? "stopped" : "provider request failed");
     }
   }
 }

@@ -265,7 +265,8 @@ runWith host workflow = do
                 Left (Just e) -> throwIO (Failure ("step " <> T.pack (show i) <> ": " <> e))
                 Left Nothing
                   | M.findWithDefault 0 i attempts >= 1 ->
-                      throwIO (Failure ("step " <> T.pack (show i) <> ": no " <> codeName c <> " could be read from: " <> T.strip raw))
+                      let target = maybe "" (<> ": ") (scopeModel (qScope q))
+                      in throwIO (Failure ("step " <> T.pack (show i) <> ": " <> target <> "no " <> codeName c <> " could be read from: " <> T.strip raw))
                   | otherwise -> do
                       emit host (event "unreadable" ["id" .= i, "raw" .= raw])
                       emit host (event "ask" (questionFields i group q ++ ["attempt" .= (1 :: Int), "send" .= (render q <> nudge c raw)]))

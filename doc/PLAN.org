@@ -10399,10 +10399,10 @@ A4 fess finding (low, loose-ends). OUTPUT_LIMIT in manager/test/service_http.py 
 :LABELS:   []
 :ISSUE_TYPE: feature
 :CREATED:  [2026-12-03 Thu 16:05]
-:MODIFIED: [2026-12-03 Thu 16:23]
+:MODIFIED: [2026-12-03 Thu 16:29]
 :CREATED_BY: johnw
-:FINISHED: [2026-12-03 Thu 16:23]
-:CLOSE_REASON: Added the tier consult workflow with a session snapshot and a fixed SUPER judge. Paired package and Pi types pass. Eighteen network-denied Pi RPC cases exercise real routing with faux providers, including mid-run scope revocation and bounded disagreement. Frozen corpus: 58 byte-identical cases.
+:FINISHED: [2026-12-03 Thu 16:29]
+:CLOSE_REASON: Consult binds a live tier snapshot to a pure Haskell dialogue. Verified 20 network-denied Pi RPC scenarios including named malformed-judge failure, isolated raw provider errors, scope revocation, and no substitution. Router's own picker orders soft-held candidates, with 2039 sandbox tests passing. Archived engine/conformance tests and all 58 frozen cases pass. Local only.
 :SOURCE_REPO: feature-agent-cat
 :SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-cat
 :ORIGINAL_SIZE: 0
