@@ -57,7 +57,7 @@ export default function agentCat(pi: ExtensionAPI): void {
       redrawInspector?.();
     };
     const host = new Host(ctx, changed);
-    const routed = new RoutedRun(ctx, () => sessionTiers(pi.events, ctx));
+    const routed = new RoutedRun(ctx, () => sessionTiers(pi.events, ctx), () => pi.getSettings());
     const started = drive({
       engine: ENGINE,
       name,

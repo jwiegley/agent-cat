@@ -18794,6 +18794,26 @@ Acceptance: a refusal case on a declared-uncertainty lane asserts that resendOff
 ]
 #+end_src
 
+* DOING [#B] Fix consult failures for registered lower-tier models
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-trvq
+:LABELS:   []
+:ISSUE_TYPE: bug
+:CREATED:  [2026-12-04 Fri 11:40]
+:MODIFIED: [2026-12-04 Fri 12:08]
+:CREATED_BY: johnw
+:SOURCE_REPO: feature-agent-cat
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-cat
+:ORIGINAL_SIZE: 0
+:END:
+
+Investigate why /wf consult medium and low report gpt-6.1-terra and gpt-6-luna could not be consulted when direct use works. Preserve authoritative scoped tiers, fixed SUPER judge, and no silent fallback. Reproduce without live provider calls and verify a fix.
+
+** Notes
+
+Consult bypassed Pi retry handling and ignored the session thinking level. A synthetic 503 reproduced the reported generic failure for the two Codex models and the Google model, while a direct Pi request retried successfully. The candidate uses Pi effective retry settings, revalidates scope and assigned tier on every same-model attempt, preserves the thinking setting, and reports safe error categories. Type checks, targeted regression tests, the Nix package, and 25 prior isolated Pi RPC scenarios passed. The original live provider error was discarded and its exact cause is not established. Live confirmation needs a separately authorized test or an operator-run test.
+
 * DONE [#D] Assert the manager exit status in the tui-approval driver
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17

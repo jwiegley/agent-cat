@@ -1,9 +1,11 @@
 // Session-owned routing facts. No credentials, endpoints or prompt text cross the query.
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { isContextOverflow, isRetryableAssistantError, retryAssistantCall } from "@earendil-works/pi-ai";
+import { SettingsManager, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Step } from "./run.ts";
 import type { Reply } from "./drive.ts";
 
 const TIERS = ["low", "medium", "high", "super"] as const;
+const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 type Tier = typeof TIERS[number];
 export interface Snapshot { scope: "personal" | "work"; tiers: Record<Tier, string[]> }
 const isTier = (s: unknown): s is Tier => TIERS.some((t) => t === s);
@@ -26,7 +28,11 @@ export function sessionTiers(events: ExtensionAPI["events"], ctx: ExtensionConte
 /** The snapshot fixes membership. A new lookup may revoke a target, never replace it. */
 export class RoutedRun {
   #bound?: { tier: Tier; snapshot: Snapshot };
-  constructor(private readonly ctx: ExtensionContext, private readonly read: () => Snapshot) {}
+  constructor(
+    private readonly ctx: ExtensionContext,
+    private readonly read: () => Snapshot,
+    private readonly settings: () => ReturnType<ExtensionAPI["getSettings"]>,
+  ) {}
 
   bind(tier: unknown): Snapshot {
     if (!isTier(tier) || this.#bound) throw new Error("Invalid or repeated tier request.");
@@ -42,34 +48,64 @@ export class RoutedRun {
   async serve(step: Step, signal: AbortSignal, changed: (step: Step) => void): Promise<Reply> {
     const ref = step.model;
     const fail = (reason: string): Reply => ({ error: `${ref ?? "unassigned model"}: ${reason}` });
+    if (!this.#bound || !ref || step.party.kind !== "model") return fail("expected a provider-qualified panel or judge question");
+    const { snapshot, tier } = this.#bound;
+    const assigned = step.tier;
+    if (!isTier(assigned) || (assigned !== tier && assigned !== "super") || !snapshot.tiers[assigned].includes(ref)) return fail("no assignment in the selected tier");
+    const sep = ref.indexOf("/");
+    const mode = THINKING.find((level) => level === step.mode) ?? this.ctx.thinkingLevel;
+    const reasoning = mode === "off" ? undefined : mode;
+    // Only these locally constructed errors may cross the provider boundary.
+    class Refused extends Error {}
     try {
-      if (!this.#bound || !ref || step.party.kind !== "model") return fail("expected a provider-qualified panel or judge question");
       if (signal.aborted) return fail("stopped");
-      const { snapshot, tier } = this.#bound;
-      let live: Snapshot;
-      try { live = this.read(); } catch { return fail("smart-router scope or tiers are unreadable"); }
-      if (live.scope !== snapshot.scope) return fail(`scope changed from ${snapshot.scope} to ${live.scope}`);
-      const assigned = step.tier;
-      if (!isTier(assigned) || (assigned !== tier && assigned !== "super") || !snapshot.tiers[assigned].includes(ref)) return fail("no assignment in the selected tier");
-      if (!live.tiers[assigned].includes(ref)) return fail(`no longer eligible in the assigned ${assigned} tier`);
-      const sep = ref.indexOf("/");
-      const model = this.ctx.modelRegistry.find(ref.slice(0, sep), ref.slice(sep + 1));
-      if (!model || `${model.provider}/${model.id}` !== ref) return fail("physical model not registered");
-      step.usedModel = ref;
-      // A single physical request, with no tools, aliases, conversation history or session recovery.
-      const stream = this.ctx.modelRegistry.streamSimple(model, { messages: [{ role: "user", content: step.send, timestamp: Date.now() }] }, { signal, maxRetries: 0 });
-      for await (const event of stream) if (event.type === "text_delta") { step.stream += event.delta; changed(step); }
-      const answer = await stream.result();
-      if (answer.provider !== model.provider || answer.model !== model.id) return fail("reply did not come from the selected model");
-      if (answer.stopReason !== "stop") return fail(signal.aborted ? "stopped" : "provider did not complete the request");
+      const retry = SettingsManager.inMemory(this.settings()).getRetrySettings();
+      let status: number | undefined;
+      const answer = await retryAssistantCall(async () => {
+        status = undefined;
+        if (signal.aborted) throw new Refused("stopped");
+        let live: Snapshot;
+        try { live = this.read(); } catch { throw new Refused("smart-router scope or tiers are unreadable"); }
+        if (live.scope !== snapshot.scope) throw new Refused(`scope changed from ${snapshot.scope} to ${live.scope}`);
+        if (!live.tiers[assigned].includes(ref)) throw new Refused(`no longer eligible in the assigned ${assigned} tier`);
+        const model = this.ctx.modelRegistry.find(ref.slice(0, sep), ref.slice(sep + 1));
+        if (!model || `${model.provider}/${model.id}` !== ref) throw new Refused("physical model not registered");
+        step.usedModel = ref;
+        // Every attempt stays on this physical model. Pi owns its retry policy.
+        const stream = this.ctx.modelRegistry.streamSimple(model, { messages: [{ role: "user", content: step.send, timestamp: Date.now() }] }, {
+          signal, maxRetries: 0, ...(reasoning ? { reasoning } : {}),
+          onResponse: (response) => {
+            if (Number.isInteger(response.status) && response.status >= 400 && response.status <= 599) status = response.status;
+          },
+        });
+        for await (const event of stream) if (event.type === "text_delta") { step.stream += event.delta; changed(step); }
+        const reply = await stream.result();
+        if (reply.provider !== model.provider || reply.model !== model.id) throw new Refused("reply did not come from the selected model");
+        step.tokens = (step.tokens ?? 0) + reply.usage.totalTokens;
+        step.cost = (step.cost ?? 0) + reply.usage.cost.total;
+        if (reply.stopReason === "error" && isContextOverflow(reply, model.contextWindow)) throw new Refused("request exceeds the model context window");
+        return reply;
+      }, retry, signal, {
+        onRetryScheduled: (attempt, maxAttempts) => {
+          step.stream = "";
+          step.activity.push(`provider temporarily unavailable; retry ${attempt}/${maxAttempts}`);
+          changed(step);
+        },
+      });
+      if (answer.stopReason !== "stop") {
+        if (signal.aborted) return fail("stopped");
+        if (answer.stopReason === "length") return fail("provider reached the output limit before completing");
+        if (isRetryableAssistantError(answer)) return fail(retry.enabled && retry.maxRetries > 0
+          ? "provider remained temporarily unavailable after Pi retries"
+          : "provider temporarily unavailable; Pi retries are disabled");
+        return fail(`provider could not complete the request${status === undefined ? "" : ` (HTTP ${status})`}; details withheld`);
+      }
       const text = answer.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");
       if (!text.trim()) return fail("empty contribution");
-      step.tokens = answer.usage.totalTokens;
-      step.cost = answer.usage.cost.total;
       return { text };
-    } catch {
+    } catch (error) {
       // Provider exceptions can contain credentials or request headers.
-      return fail(signal.aborted ? "stopped" : "provider request failed");
+      return fail(signal.aborted ? "stopped" : error instanceof Refused ? error.message : "provider request failed");
     }
   }
 }
