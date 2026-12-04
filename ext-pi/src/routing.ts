@@ -49,8 +49,9 @@ export class RoutedRun {
       let live: Snapshot;
       try { live = this.read(); } catch { return fail("smart-router scope or tiers are unreadable"); }
       if (live.scope !== snapshot.scope) return fail(`scope changed from ${snapshot.scope} to ${live.scope}`);
-      const required = [tier, "super" as const].filter((t) => snapshot.tiers[t].includes(ref));
-      if (!required.length || !required.every((t) => live.tiers[t].includes(ref))) return fail("no longer eligible in the assigned tier");
+      const assigned = step.tier;
+      if (!isTier(assigned) || (assigned !== tier && assigned !== "super") || !snapshot.tiers[assigned].includes(ref)) return fail("no assignment in the selected tier");
+      if (!live.tiers[assigned].includes(ref)) return fail(`no longer eligible in the assigned ${assigned} tier`);
       const sep = ref.indexOf("/");
       const model = this.ctx.modelRegistry.find(ref.slice(0, sep), ref.slice(sep + 1));
       if (!model || `${model.provider}/${model.id}` !== ref) return fail("physical model not registered");

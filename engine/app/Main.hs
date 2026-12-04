@@ -37,7 +37,7 @@ runEntry host entry input = case entry of
             Nothing -> Right <$> o .: "routing"
     routing <- either (throwIO . Failure . T.pack) require (parseEither readReply reply)
     panel <- require (selectPanel tier routing)
-    runWith host (workflow panel question) >>= require
+    runWithPanel panel host (workflow panel question) >>= require
 
 main :: IO ()
 main = do

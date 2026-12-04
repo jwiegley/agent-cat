@@ -17,6 +17,8 @@ export interface Step {
   intent: string;
   party: Party;
   model: string | null;
+  /** The tier of this assignment, not every tier containing the model. */
+  tier?: string;
   mode: string | null;
   draw: number;
   prompt: string;
@@ -79,6 +81,7 @@ function stepOf(event: EngineEvent, state: StepState, now: number): Step {
     intent: event.intent as string,
     party: event.party as Party,
     model: (event.model as string | null) ?? null,
+    tier: typeof event.tier === "string" ? event.tier : undefined,
     mode: (event.mode as string | null) ?? null,
     draw: (event.draw as number) ?? 0,
     prompt: event.prompt as string,

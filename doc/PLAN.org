@@ -10399,10 +10399,10 @@ A4 fess finding (low, loose-ends). OUTPUT_LIMIT in manager/test/service_http.py 
 :LABELS:   []
 :ISSUE_TYPE: feature
 :CREATED:  [2026-12-03 Thu 16:05]
-:MODIFIED: [2026-12-03 Thu 16:33]
+:MODIFIED: [2026-12-03 Thu 16:38]
 :CREATED_BY: johnw
-:FINISHED: [2026-12-03 Thu 16:33]
-:CLOSE_REASON: Twenty-two network-denied Pi/engine cases pass. The judge reports shared positions separately from its own synthesis and disputes, including explicit absence of common ground. Mixed-agreement and no-agreement scenarios verify that every reconsidering panelist sees all three parts. Snapshot, privacy, router and corpus checks passed. Local only.
+:FINISHED: [2026-12-03 Thu 16:38]
+:CLOSE_REASON: Implemented and verified local consult. 25 network-denied Pi RPC cases cover the five-provider panel, SUPER judge, typed common ground/synthesis/disputes, scope and per-request tier revalidation, and confidential failure reporting. The overlap fixture permits loss of unrelated membership but rejects loss of either assigned tier. 58/58 Haskell conformance, engine suite, Pi types, Nix package, 2039 sandbox router tests, and byte-identical corpus.
 :SOURCE_REPO: feature-agent-cat
 :SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-cat
 :ORIGINAL_SIZE: 0

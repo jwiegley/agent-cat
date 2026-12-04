@@ -5,8 +5,10 @@
 -- @trace@ are those of the selected dialogue, with no additional effect.
 module Agentic.Routing
   ( Tier (..), tierName, tierQuestion, Routing, Panel, panelScope, panelTier, members, judge, selectPanel,
+    memberParty, judgeParty, panelTiers,
   ) where
 
+import Agentic.Workflow (Addressee, Party (..), Scope (..), model, servedBy)
 import Data.Aeson (FromJSON (..), withObject, (.:))
 import Data.Char (isSpace)
 import Data.List (find, nubBy)
@@ -39,6 +41,21 @@ instance FromJSON Routing where
 
 -- | One representative per participating provider, with a fixed same-scope judge.
 data Panel = Panel { panelScope :: Text, panelTier :: Tier, members :: [Text], judge :: Text }
+
+-- | Distinct logical parties may be served by the same physical model.
+memberParty :: Text -> Party
+memberParty ref = model ref `servedBy` ref
+
+judgeParty :: Panel -> Party
+judgeParty p = model "SUPER judge" `servedBy` judge p
+
+-- | Each assignment authorizes one logical party and physical model in one tier.
+-- Thinking level and draw do not change that assignment.
+panelTiers :: Panel -> Map (Addressee, Maybe Text) Tier
+panelTiers p = M.fromList
+  [ ((partyWho who, scopeModel (partyScope who)), tier)
+  | (who, tier) <- (judgeParty p, Super) : [(memberParty ref, panelTier p) | ref <- members p]
+  ]
 
 selectPanel :: Tier -> Routing -> Either Text Panel
 selectPanel tier (Routing scope tiers) = do

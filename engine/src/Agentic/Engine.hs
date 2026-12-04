@@ -20,6 +20,7 @@ module Agentic.Engine
   ( Host (..),
     Failure (..),
     runWith,
+    runWithPanel,
     stdioHost,
     render,
     answerSpec,
@@ -32,6 +33,7 @@ module Agentic.Engine
 where
 
 import Agentic.Answer
+import Agentic.Routing (Panel, Tier, panelTiers, tierName)
 import Agentic.Schema (decodeJson, renderSchema, schemaJson)
 import Agentic.Workflow
 import Control.Exception (Exception, throwIO)
@@ -152,8 +154,8 @@ partyJson = \case
   Person n -> A.object ["kind" .= ("person" :: Text), "name" .= n]
   Command n cmd args -> A.object ["kind" .= ("command" :: Text), "name" .= n, "argv" .= (cmd : args)]
 
-questionFields :: Int -> Int -> Question a -> [(K.Key, Value)]
-questionFields i group q =
+baseFields :: Int -> Int -> Question a -> [(K.Key, Value)]
+baseFields i group q =
   [ "id" .= i,
     "group" .= group,
     "code" .= codeName (qCode q),
@@ -174,7 +176,15 @@ event name fields = A.object (("event" .= name) : fields)
 -- | Run a workflow against a host. It returns the answer, or throws a
 -- 'Failure' when the host fails or a reply stays unreadable.
 runWith :: Host -> Workflow a -> IO a
-runWith host workflow = do
+runWith = interpret M.empty
+
+-- | Run the same dialogue, identifying the tier of each physical request by
+-- its assignment rather than every tier in which the model happens to occur.
+runWithPanel :: Panel -> Host -> Workflow a -> IO a
+runWithPanel p = interpret (panelTiers p)
+
+interpret :: M.Map (Addressee, Maybe Text) Tier -> Host -> Workflow a -> IO a
+interpret assignments host workflow = do
   next <- newIORef (1 :: Int)
   table <- newIORef (M.empty :: M.Map Key Ans)
   let go :: Workflow b -> IO b
@@ -200,6 +210,9 @@ runWith host workflow = do
           go (k x)
   go workflow
   where
+    questionFields :: Int -> Int -> Question x -> [(K.Key, Value)]
+    questionFields i group q = baseFields i group q ++
+      ["tier" .= tierName tier | Just tier <- [M.lookup (qWho q, scopeModel (qScope q)) assignments]]
     serve :: IORef Int -> IORef (M.Map Key Ans) -> [SomeQ] -> IO [Ans]
     serve next table questions = do
       group <- readIORef next

@@ -35,7 +35,8 @@ scope, fallback role, or conversation model supplies a substitute.
 The Haskell input is a read-only routing snapshot, not access to the live
 session. Once the panel is selected, the workflow is an ordinary dialogue:
 the same snapshot and replies produce the same result and trace. Pi checks
-scope and eligibility again before sending to each selected model. A routed
+scope and eligibility again for each request: the requested tier for a
+panelist, and SUPER for the judge. Membership in another tier is irrelevant. A routed
 request contains the workflow prompt, with no tools or conversation history.
 
 ## Write and register the workflow
