@@ -10,6 +10,7 @@ import { Text } from "@earendil-works/pi-tui";
 import { type Driver, drive } from "./drive.ts";
 import { Host } from "./host.ts";
 import { inspector } from "./inspector.ts";
+import { RoutedRun, sessionTiers } from "./routing.ts";
 import type { Run, Step } from "./run.ts";
 import { type Style, detailLines, plain, report, stepLine, widgetLines } from "./view.ts";
 
@@ -17,6 +18,7 @@ interface Entry {
   name: string;
   summary: string;
   argument: string;
+  multiline?: boolean;
 }
 
 // Resolve the engine beside the installed extension to use the paired build.
@@ -48,13 +50,20 @@ export default function agentCat(pi: ExtensionAPI): void {
   const start = async (ctx: ExtensionContext, name: string, argument: string) => {
     if (driver?.run.state === "running") return ctx.ui.notify(`The workflow ${driver.run.name} is still running. /wf-stop stops it.`, "warning");
     const recorded = new Set<number>();
-    const host = new Host(ctx, () => latest && show(ctx, latest));
+    const changed = () => { if (latest) show(ctx, latest); };
+    const host = new Host(ctx, changed);
+    const routed = new RoutedRun(ctx, () => sessionTiers(pi.events, ctx));
     const started = drive({
       engine: ENGINE,
       name,
       argument,
       cwd: ctx.cwd,
-      serve: (step, signal) => host.serve(step, signal),
+      routing: (tier) => {
+        const snapshot = routed.bind(tier);
+        pi.appendEntry("agent-cat-routing", { name, tier, ...snapshot });
+        return snapshot;
+      },
+      serve: (step, signal) => routed.bound ? routed.serve(step, signal, changed) : host.serve(step, signal),
       onChange: (step?: Step) => {
         // A finished step becomes an entry of the conversation, once.
         if (step && step.state !== "running" && !recorded.has(step.id)) {
@@ -98,16 +107,21 @@ export default function agentCat(pi: ExtensionAPI): void {
       } catch (error) {
         return ctx.ui.notify(`agent-cat: the engine did not start: ${(error as Error).message}`, "error");
       }
-      const [first = "", ...rest] = args.trim().split(/\s+/);
+      const words = args.trimStart();
+      const first = words.match(/^\S+/)?.[0] ?? "";
       let entry = entries.find((candidate) => candidate.name === first);
-      let argument = rest.join(" ");
+      let argument = words.slice(first.length).trimStart();
+      if (!entry?.multiline) argument = argument.trimEnd().replace(/\s+/g, " ");
       if (!entry) {
         if (first) return ctx.ui.notify(`agent-cat: no workflow named ${first}. It has ${entries.map((e) => e.name).join(", ")}.`, "error");
         const labels = entries.map((candidate) => `${candidate.name} — ${candidate.summary}`);
         const choice = await ctx.ui.select("Run which workflow?", labels);
         entry = entries[labels.indexOf(choice ?? "")];
         if (!entry) return;
-        if (entry.argument) argument = (await ctx.ui.input(`${entry.name}: ${entry.argument}`, "")) ?? "";
+        if (entry.argument) {
+          const title = `${entry.name}: ${entry.argument}`;
+          argument = (entry.multiline ? await ctx.ui.editor(title) : await ctx.ui.input(title, "")) ?? "";
+        }
       }
       // The command returns at once, so the editor stays free while the run proceeds.
       void start(ctx, entry.name, argument).catch((error) => ctx.ui.notify(`agent-cat: ${(error as Error).message}`, "error"));

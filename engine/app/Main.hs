@@ -5,10 +5,12 @@
 module Main (main) where
 
 import Agentic.Engine
+import Agentic.Routing
 import Catalogue
-import Control.Exception (SomeException, displayException, fromException, try)
-import Data.Aeson (object, (.=))
+import Control.Exception (SomeException, displayException, fromException, throwIO, try)
+import Data.Aeson (object, withObject, (.:), (.:?), (.=))
 import qualified Data.Aeson as A
+import Data.Aeson.Types (parseEither)
 import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.List (find)
 import qualified Data.Text as T
@@ -16,17 +18,40 @@ import System.Environment (getArgs)
 import System.Exit (exitFailure)
 import System.IO (hPutStrLn, stderr)
 
+-- | Bind the session input before running the ordinary dialogue. The host
+-- sends one routing reply on stdin, never a credential or a model object.
+runEntry :: Host -> Entry -> T.Text -> IO T.Text
+runEntry host entry input = case entry of
+  Entry {build = workflow} -> runWith host (workflow input)
+  TierEntry {buildForPanel = workflow} -> do
+    let (tier, question) = tierQuestion input
+        require :: Either T.Text a -> IO a
+        require = either (throwIO . Failure) pure
+    if T.null question then throwIO (Failure ("Usage: /wf " <> name entry <> " " <> argument entry)) else pure ()
+    emit host (object ["event" .= ("routing" :: T.Text), "tier" .= tierName tier])
+    reply <- receive host >>= maybe (throwIO (Failure "Pi supplied no routing snapshot.")) pure
+    let readReply = withObject "routing reply" $ \o -> do
+          err <- o .:? "error"
+          case err of
+            Just message -> pure (Left message)
+            Nothing -> Right <$> o .: "routing"
+    routing <- either (throwIO . Failure . T.pack) require (parseEither readReply reply)
+    panel <- require (selectPanel tier routing)
+    runWith host (workflow panel question) >>= require
+
 main :: IO ()
 main = do
   args <- getArgs
   case args of
     ["list"] ->
-      BL.putStrLn (A.encode [object ["name" .= name e, "summary" .= summary e, "argument" .= argument e] | e <- catalogue])
+      BL.putStrLn (A.encode [object (["name" .= name e, "summary" .= summary e, "argument" .= argument e] ++ case e of
+        TierEntry {} -> ["multiline" .= True]
+        Entry {} -> []) | e <- catalogue])
     ("run" : n : rest) -> case find ((== T.pack n) . name) catalogue of
       Nothing -> hPutStrLn stderr ("agent-cat: no workflow named " ++ n) >> exitFailure
       Just e -> do
         host <- stdioHost
-        result <- try (runWith host (build e (T.pack (unwords rest))))
+        result <- try (runEntry host e (T.pack (unwords rest)))
         case result of
           Right r -> emit host (object ["event" .= ("done" :: T.Text), "result" .= r])
           Left err -> do

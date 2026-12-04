@@ -23,6 +23,8 @@ export interface DriveOptions {
   name: string;
   argument: string;
   cwd: string;
+  /** Read the scope and tier table for a workflow that requires it. */
+  routing?(tier: unknown): unknown;
   /** Answer one question. The signal fires when the run stops. */
   serve(step: Step, signal: AbortSignal): Promise<Reply>;
   /** Called after every change to the run. */
@@ -38,8 +40,8 @@ export function drive(options: DriveOptions): Driver {
   child.stderr!.on("data", (chunk) => (errors = (errors + chunk).slice(-4000)));
   child.stdin!.on("error", () => undefined);
 
-  const reply = (id: number, body: Reply) => {
-    if (child.stdin!.writable) child.stdin!.write(`${JSON.stringify({ id, ...body })}\n`);
+  const send = (body: unknown) => {
+    if (child.stdin!.writable) child.stdin!.write(`${JSON.stringify(body)}\n`);
   };
 
   createInterface({ input: child.stdout! }).on("line", (line) => {
@@ -49,13 +51,23 @@ export function drive(options: DriveOptions): Driver {
     } catch {
       return;
     }
+    if (abort.signal.aborted) return;
+    if (event.event === "routing") {
+      try {
+        if (!options.routing) throw new Error("Pi has no routing snapshot available.");
+        send({ routing: options.routing(event.tier) });
+      } catch (error) {
+        send({ error: error instanceof Error ? error.message : String(error) });
+      }
+      return;
+    }
     const step = reduce(run, event, Date.now());
     options.onChange(step);
     if (event.event === "ask" && step) {
       const attempt = step.attempt;
       options.serve(step, abort.signal).then(
-        (body) => reply(step.id, body),
-        (error) => reply(step.id, { error: error instanceof Error ? error.message : String(error) }),
+        (body) => send({ id: step.id, ...body }),
+        (error) => send({ id: step.id, error: error instanceof Error ? error.message : String(error) }),
       ).finally(() => attempt === step.attempt && options.onChange(step));
     }
   });

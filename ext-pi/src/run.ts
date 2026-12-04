@@ -55,6 +55,7 @@ export interface Run {
   endedAt?: number;
 }
 
+/** Engine JSON lines. The driver answers `routing` before folding dialogue events into the run. */
 export type EngineEvent = { event: string; [field: string]: unknown };
 
 export function newRun(name: string, argument: string, now: number): Run {

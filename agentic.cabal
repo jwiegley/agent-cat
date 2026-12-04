@@ -26,9 +26,11 @@ library
     Agentic.Answer
     Agentic.Engine
     Agentic.Prompt
+    Agentic.Routing
     Agentic.Schema
     Agentic.Workflow
     Catalogue
+    Consult
     Harden
     Hello
     Review

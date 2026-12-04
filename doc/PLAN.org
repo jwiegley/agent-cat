@@ -10392,6 +10392,24 @@ A4 fess finding (low, loose-ends). OUTPUT_LIMIT in manager/test/service_http.py 
 ]
 #+end_src
 
+* DONE [#C] Consult a live session's smart-router tier from a Haskell workflow
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-k6nq
+:LABELS:   []
+:ISSUE_TYPE: feature
+:CREATED:  [2026-12-03 Thu 16:05]
+:MODIFIED: [2026-12-03 Thu 16:23]
+:CREATED_BY: johnw
+:FINISHED: [2026-12-03 Thu 16:23]
+:CLOSE_REASON: Added the tier consult workflow with a session snapshot and a fixed SUPER judge. Paired package and Pi types pass. Eighteen network-denied Pi RPC cases exercise real routing with faux providers, including mid-run scope revocation and bounded disagreement. Frozen corpus: 58 byte-identical cases.
+:SOURCE_REPO: feature-agent-cat
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-cat
+:ORIGINAL_SIZE: 0
+:END:
+
+Run /wf consult [tier] QUESTION against one eligible model per provider, with a fixed same-scope SUPER judge, at most three rounds, and explicit failure. Pass a read-only routing snapshot into the typed workflow and verify through the paired Pi and engine package without paid model requests.
+
 * DONE [#C] Demote global LE (a x b) Pareto instance to the named ParetoLE relation (instance-clash hazard)
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17

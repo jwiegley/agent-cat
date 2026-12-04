@@ -4,23 +4,32 @@
 module Catalogue (Entry (..), catalogue) where
 
 import Agentic (Text, Workflow)
+import Agentic.Routing (Panel)
+import Consult (consult)
 import Harden (harden)
 import Hello (hello)
 import Review (review)
 
--- | One workflow: its name, a summary, what its argument means, and the
--- workflow that an argument selects. The text that a workflow returns is the
--- result of the run.
+-- | A catalogue entry selects a dialogue from its argument. A 'TierEntry'
+-- also requires a panel from the session snapshot. Once bound, either
+-- dialogue runs in the same engine. A tier workflow can reject a judgment.
 data Entry = Entry
   { name :: Text,
     summary :: Text,
     argument :: Text,
     build :: Text -> Workflow Text
   }
+  | TierEntry
+  { name :: Text,
+    summary :: Text,
+    argument :: Text,
+    buildForPanel :: Panel -> Text -> Workflow (Either Text Text)
+  }
 
 catalogue :: [Entry]
 catalogue =
   [ Entry "hello" "Name a subject, greet it, and say the greeting." "" (const hello),
     Entry "harden" "Draft a patch, review it by a panel of three, and apply it on consent." "what the patch must do" harden,
-    Entry "review" "Review the uncommitted change, and save the report on consent." "what to attend to (optional)" review
+    Entry "review" "Review the uncommitted change, and save the report on consent." "what to attend to (optional)" review,
+    TierEntry "consult" "Consult each provider in a tier, with a SUPER judge." "[tier] question" consult
   ]

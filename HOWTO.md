@@ -4,6 +4,40 @@ Pi runs workflows from the catalogue compiled into `agent-cat`. Add a Haskell
 module, register it in the catalogue, and build the paired engine and Pi
 extension.
 
+## Consult a smart-router tier
+
+In a Pi session with agent-cat and a smart-router that provides the live tier
+query, enter:
+
+```text
+/wf consult high What is the age of the universe?
+```
+
+The first word selects a tier if it is `low`, `medium`, `high`, or `super`,
+regardless of case. Otherwise the whole argument is the question and the
+tier is `super`. Body lines in the same submission remain part of the question.
+A later submission is not appended.
+
+The router supplies the eligible models in the current session scope and
+order. Each distinct provider in the requested tier contributes through its
+first eligible model. The first eligible SUPER model judges every round,
+even when it is also a panelist. The first round gathers independent replies
+in parallel. If the judge finds unresolved points, the panel considers its
+synthesis and those points in the next round. The consultation stops on
+agreement or after three rounds. In the latter case the result identifies
+any remaining disagreement.
+
+The result names the scope, tier, participants, judge, and final round.
+`/wf-view` shows the individual replies. A missing router, empty panel,
+missing SUPER judge, or failed participant stops the consultation. No other
+scope, fallback role, or conversation model supplies a substitute.
+
+The Haskell input is a read-only routing snapshot, not access to the live
+session. Once the panel is selected, the workflow is an ordinary dialogue:
+the same snapshot and replies produce the same result and trace. Pi checks
+scope and eligibility again before sending to each selected model. A routed
+request contains the workflow prompt, with no tools or conversation history.
+
 ## Write and register the workflow
 
 Save this module as `workflow/Greeting.hs`. It takes a name, asks the operator
@@ -33,7 +67,9 @@ Entry "greet" "Greet someone on confirmation." "name to greet" greet
 
 The first field is the `/wf` name. The second describes the workflow in the
 picker. The third labels the argument prompt. The fourth builds the workflow
-from that argument.
+from that argument. A `TierEntry` instead receives a `Panel` from the session
+and the question after the optional tier. See `workflow/Consult.hs` for its
+builder. Returning `Left` reports a failure rather than a workflow result.
 
 ## Build the package
 

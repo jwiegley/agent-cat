@@ -6,6 +6,7 @@ module Agentic
     module Agentic.Answer,
     module Agentic.Schema,
     module Agentic.Prompt,
+    module Agentic.Routing,
     Text,
     Value,
     when,
@@ -17,6 +18,7 @@ where
 
 import Agentic.Answer
 import Agentic.Prompt
+import Agentic.Routing
 import Agentic.Schema
 import Agentic.Workflow
 import Control.Monad (forM, forM_, unless, when)
