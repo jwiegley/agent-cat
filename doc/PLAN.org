@@ -7154,6 +7154,24 @@ manager/test/admission_audit.py store-cancel-mutant, run by manager/ci/store.sh 
 ]
 #+end_src
 
+* DONE [#C] Keep workflow progress out of Pi conversation history
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-fnxx
+:LABELS:   []
+:ISSUE_TYPE: task
+:CREATED:  [2026-12-04 Fri 00:06]
+:MODIFIED: [2026-12-04 Fri 00:13]
+:CREATED_BY: johnw
+:FINISHED: [2026-12-04 Fri 00:13]
+:CLOSE_REASON: Running steps and the inspector are memory-only. Completion clears both Pi live surfaces and writes one final report. Verified with packaged Pi RPC across success, failure, stop, process exit, overlapping cleanup, and session reopen; the extension type check and Nix package passed.
+:SOURCE_REPO: feature-agent-cat
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-cat
+:ORIGINAL_SIZE: 0
+:END:
+
+Show the widget and footer only while a workflow runs. Keep intermediate steps in memory for /wf-view, and leave one final result on success, failure, or stop. Do not change older session files.
+
 * DONE [#D] sumT extensional bias: relational layer, choice function, or priority in the syntax
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17

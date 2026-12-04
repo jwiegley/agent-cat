@@ -104,7 +104,9 @@ env -u AGENT_CAT pi --no-extensions -e "$out/ext-pi/src/index.ts"
 
 In Pi, enter `/wf greet Ada` and confirm the prompt. The result is
 `Hello, Ada!`. With no argument to `/wf`, Pi opens the workflow picker.
-`/wf-view` shows the latest run, and `/wf-stop` stops an active run.
+The progress panel disappears when the run ends. Only the final report enters
+the conversation. Use `/wf-view` to inspect the steps of the latest run in this
+session, or `/wf-stop` to stop an active run.
 
 For an installed Pi configuration, commit the module and both registrations
 together. Update the agent-cat pin in that configuration and rebuild it. The
