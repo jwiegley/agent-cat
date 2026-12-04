@@ -64,6 +64,13 @@ function scenario(responses, { mode = null, thinking = "high", change = () => {}
   assert(!JSON.stringify(reply).includes(secret));
 }
 {
+  const test = scenario([{ ...error(`HTTP 402 payment required; try your request again ${secret}`), status: 402 }]);
+  const reply = await test.serve();
+  assert.equal(test.calls.length, 1);
+  assert.equal(reply.error, `${ref}: provider payment required (HTTP 402); check its billing and prepaid credits`);
+  assert(!JSON.stringify(reply).includes(secret));
+}
+{
   const test = scenario([{ ...error(`HTTP 403 forbidden ${secret}`), status: 403 }]);
   const reply = await test.serve();
   assert.equal(test.calls.length, 1);

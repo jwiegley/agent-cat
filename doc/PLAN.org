@@ -18801,7 +18801,7 @@ Acceptance: a refusal case on a declared-uncertainty lane asserts that resendOff
 :LABELS:   []
 :ISSUE_TYPE: bug
 :CREATED:  [2026-12-04 Fri 11:40]
-:MODIFIED: [2026-12-04 Fri 12:08]
+:MODIFIED: [2026-12-04 Fri 12:35]
 :CREATED_BY: johnw
 :SOURCE_REPO: feature-agent-cat
 :SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-cat
@@ -18812,7 +18812,7 @@ Investigate why /wf consult medium and low report gpt-6.1-terra and gpt-6-luna c
 
 ** Notes
 
-Consult bypassed Pi retry handling and ignored the session thinking level. A synthetic 503 reproduced the reported generic failure for the two Codex models and the Google model, while a direct Pi request retried successfully. The candidate uses Pi effective retry settings, revalidates scope and assigned tier on every same-model attempt, preserves the thinking setting, and reports safe error categories. Type checks, targeted regression tests, the Nix package, and 25 prior isolated Pi RPC scenarios passed. The original live provider error was discarded and its exact cause is not established. Live confirmation needs a separately authorized test or an operator-run test.
+Live personal-scope diagnostics show both openai-codex-j/gpt-6.1-terra and openai-codex-j/gpt-6-luna succeed directly and through the candidate routed host. Candidate low and medium consults fail because google-j/gemini-4-argon and google-j/gemini-4-hydrogen return HTTP 402. A direct Pi request to the same google-j/gemini-4-hydrogen also returns HTTP 402, and the provider error classifies as depleted prepaid credits. No raw provider diagnostics or credentials were retained. The candidate honors Pi retry and thinking settings, rechecks scope and assigned tier before each retry, preserves a fixed judge, and fails closed without fallback. The Google billing account must be restored before full-panel live verification can succeed. Do not silently exclude or substitute its participant.
 
 * DONE [#D] Assert the manager exit status in the tui-approval driver
 :PROPERTIES:

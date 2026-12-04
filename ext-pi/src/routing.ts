@@ -83,6 +83,7 @@ export class RoutedRun {
         if (reply.provider !== model.provider || reply.model !== model.id) throw new Refused("reply did not come from the selected model");
         step.tokens = (step.tokens ?? 0) + reply.usage.totalTokens;
         step.cost = (step.cost ?? 0) + reply.usage.cost.total;
+        if (reply.stopReason === "error" && status === 402) throw new Refused("provider payment required (HTTP 402); check its billing and prepaid credits");
         if (reply.stopReason === "error" && isContextOverflow(reply, model.contextWindow)) throw new Refused("request exceeds the model context window");
         return reply;
       }, retry, signal, {
