@@ -84,6 +84,15 @@ same order. Labels need not be unique. Use `panelText` when the next reader
 needs the replies as named, escaped text blocks instead of pairs. Use a
 separate `ask` when an earlier answer determines the next question.
 
+A `Fields a` description gives each required JSON property a distinct name and
+combines the typed values with ordinary applicative notation. For example,
+`(,) <$> textField "title" <*> textListField "items"` describes an object
+with a text title and an array of text items. `askRecord` sends one question
+with that schema and projects the answer as a `Maybe` value. The author does
+not repeat the property names in a parser. A reply that fails the schema
+follows the existing structured decoder. Whether a well-formed answer is
+useful, such as whether its title may be blank, remains a workflow decision.
+
 ## Build the package
 
 Use Nix and direnv from the repository root. If the checkout does not yet have

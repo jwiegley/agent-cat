@@ -48,6 +48,7 @@ module Agentic.Workflow
     -- * Workflows
     Workflow (..),
     ask,
+    askRecord,
     askAll,
     askNamed,
     act,
@@ -69,7 +70,7 @@ module Agentic.Workflow
 where
 
 import Agentic.Answer
-import Agentic.Schema (Schema)
+import Agentic.Schema (Fields, Schema, project, schemaOf)
 import Control.Monad (ap, liftM)
 import Data.Aeson (Value)
 import Data.Functor.Const (Const (..))
@@ -259,6 +260,13 @@ instance Monad Workflow where
 -- | Put one question.
 ask :: Question a -> Workflow a
 ask = askAll . one
+
+-- | Project the answer to one structured question. An unreadable wire reply
+-- follows the structured decoder. Projection failure returns 'Nothing'.
+--
+-- > askRecord fs p msg = project fs <$> ask (structured (schemaOf fs) p msg)
+askRecord :: Fields a -> Party -> Text -> Workflow (Maybe a)
+askRecord fs p msg = project fs <$> ask (structured (schemaOf fs) p msg)
 
 -- | Put a group of questions together.
 askAll :: Asks a -> Workflow a

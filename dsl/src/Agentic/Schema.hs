@@ -1,3 +1,5 @@
+{-# LANGUAGE DerivingStrategies #-}
+{-# LANGUAGE GeneralizedNewtypeDeriving #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
@@ -14,14 +16,22 @@ module Agentic.Schema
     decodeJson,
     schemaJson,
     renderSchema,
+    Fields,
+    textField,
+    textListField,
+    schemaOf,
+    project,
   )
 where
 
-import Data.Aeson (Value (..), object, (.=))
+import Control.Arrow (Kleisli (..))
+import Data.Aeson (Value (..), object, (.:), (.=))
 import qualified Data.Aeson as A
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.Types (Parser, parseMaybe)
 import qualified Data.ByteString.Lazy as BL
+import Data.Functor.Compose (Compose (..))
 import Data.Scientific (isInteger)
 import Data.Text (Text)
 import qualified Data.Text.Encoding as TE
@@ -36,6 +46,33 @@ data Schema
   | -- | An object with exactly these properties, all required.
     SObject [(Text, Schema)]
   deriving (Eq, Ord, Show)
+
+-- | An ordered product of required object fields, as in Lean's
+-- @Schema.Shape.El@, together with a function of their values. Give each
+-- property a distinct name. The pair applicative appends property lists, and
+-- the 'Kleisli' applicative reads every field from the same object.
+newtype Fields a = Fields (Compose ((,) [(Text, Schema)]) (Kleisli Parser A.Object) a)
+  deriving newtype (Functor, Applicative)
+
+field :: A.FromJSON a => Schema -> Text -> Fields a
+field s name = Fields (Compose ([(name, s)], Kleisli (.: K.fromText name)))
+
+-- | A required JSON string, read as text.
+textField :: Text -> Fields Text
+textField = field SString
+
+-- | A required array of JSON strings, read in array order.
+textListField :: Text -> Fields [Text]
+textListField = field (SArray SString)
+
+-- | The exact object schema, with properties in applicative order.
+schemaOf :: Fields a -> Schema
+schemaOf (Fields (Compose (props, _))) = SObject props
+
+-- | Read the declared fields of an object. This projection does not check
+-- for extra properties. The structured question's decoder checks the schema.
+project :: Fields a -> Value -> Maybe a
+project (Fields (Compose (_, reader))) = parseMaybe (A.withObject "record" (runKleisli reader))
 
 -- | Is this value a member of the schema?
 conforms :: Schema -> Value -> Bool
