@@ -75,6 +75,15 @@ from that argument. A `TierEntry` instead receives a `Panel` from the session
 and the question after the optional tier. See `workflow/Consult.hs` for its
 builder. Returning `Left` reports a failure rather than a workflow result.
 
+## Combine questions and read their replies
+
+Use `askNamed` when independent questions have names that must accompany their
+answers. For example, `askNamed [(ref, questionFor ref) | ref <- members panel]`
+puts the questions in one group and returns the `(ref, answer)` pairs in the
+same order. Labels need not be unique. Use `panelText` when the next reader
+needs the replies as named, escaped text blocks instead of pairs. Use a
+separate `ask` when an earlier answer determines the next question.
+
 ## Build the package
 
 Use Nix and direnv from the repository root. If the checkout does not yet have

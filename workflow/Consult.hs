@@ -19,9 +19,10 @@ consult panel question = roundOf (1 :: Int) ""
       let label = header <> " · round " <> T.pack (show n)
           context = "Round " <> T.pack (show n) <> "\nQuestion:\n" <> question <> if T.null feedback then "" else "\n\nPrevious judgment:\n" <> feedback
       note label
-      answers <- askAll $ traverse (\ref -> one (text (memberParty ref)
-        ("Give your own answer and reasoning. Reconsider any disputed points.\n\n" <> context))) (members panel)
-      let contributions = zip (members panel) answers
+      contributions <- askNamed
+        [ (ref, text (memberParty ref) ("Give your own answer and reasoning. Reconsider any disputed points.\n\n" <> context))
+        | ref <- members panel
+        ]
       case [ref | (ref, a) <- contributions, T.null (T.strip a)] of
         missing : _ -> pure (Left (missing <> " gave no contribution."))
         [] -> do

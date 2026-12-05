@@ -6034,6 +6034,22 @@ Non-blocking findings of fess audit fess/pc-PC24-r1.md (2026-10-01) on subtask P
 5. (low) manager/test/service_http.py decisions_checks send_answer copies the deferral-and-resend key loop of an existing helper. Fix: factor the helper out and call it from decisions_checks.
 6. (low) tui/src/Agentic/Tui/Model.hs serviceShowsSelection comment: one line is much wider than the rest of the block. Fix: rewrap the comment.
 
+* DOING [#C] Simplify typed workflow authoring without changing dialogues
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-ddnu
+:LABELS:   []
+:ISSUE_TYPE: feature
+:CREATED:  [2026-12-04 Fri 19:54]
+:MODIFIED: [2026-12-04 Fri 19:54]
+:CREATED_BY: johnw
+:SOURCE_REPO: feature-agent-cat
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-cat
+:ORIGINAL_SIZE: 0
+:END:
+
+Implement the approved additive DSL design: keep contributor labels in one ordered batch, derive the judge schema and projection from one declaration, express the two refusal policies, and render contributions as JSON text. Preserve the four registered dialogues, their prompts, notes, effects and grouping, the Lean model and the frozen corpus. Verify against the pre-change behavior offline.
+
 * DONE [#B] Migrate the algebra hierarchy to Mathlib
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17

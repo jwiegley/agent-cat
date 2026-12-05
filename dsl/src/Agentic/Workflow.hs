@@ -49,6 +49,7 @@ module Agentic.Workflow
     Workflow (..),
     ask,
     askAll,
+    askNamed,
     act,
     note,
     under,
@@ -263,6 +264,14 @@ ask = askAll . one
 askAll :: Asks a -> Workflow a
 askAll qs = Ask qs Done
 
+-- | Put one ordered group of questions and keep each label with its reply.
+-- The inner traversal retains the label. The outer traversal stays in 'Asks'.
+--
+-- > run w (askNamed qs) = zip (map fst qs) (run w (askAll (traverse (one . snd) qs)))
+-- > trace w (askNamed qs) = trace w (askAll (traverse (one . snd) qs))
+askNamed :: [(k, Question a)] -> Workflow [(k, a)]
+askNamed = askAll . traverse (traverse one)
+
 -- | Request a change. The answer carries no information, and the request is
 -- always put, because an effect is never answered from memory.
 act :: Party -> Text -> Workflow ()
@@ -298,7 +307,7 @@ panel qs = askAll (mconcat <$> traverse one qs)
 -- | Put every text question together, and fence each reply under its name in
 -- the written order.
 panelText :: [(Text, Question Text)] -> Workflow Text
-panelText ms = askAll (T.concat <$> traverse (\(n, q) -> block n <$> one q) ms)
+panelText ms = foldMap (uncurry block) <$> askNamed ms
 
 -- | How a bounded revision ended, with the candidate that it held.
 data Outcome a
