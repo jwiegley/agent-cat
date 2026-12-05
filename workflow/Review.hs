@@ -39,7 +39,7 @@ review focus = do
         {findings}|])
       note "The critic checks the report against the change"
       outcome <-
-        revisingOn 2 draft
+        reviseWith AbandonOnRefusal 2 draft
           ( \report -> ask (verdict (model "critic") [prompt|
               Check this review report against the diff that it reviews. Object if the
               report states a finding that the diff does not support, or if it omits a

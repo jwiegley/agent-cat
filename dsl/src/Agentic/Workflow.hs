@@ -58,6 +58,8 @@ module Agentic.Workflow
     panelText,
     Outcome (..),
     candidate,
+    RefusalPolicy (..),
+    reviseWith,
     revising,
     revisingOn,
 
@@ -333,30 +335,36 @@ candidate = \case
   Unsettled a -> a
   Abandoned a -> a
 
--- | @Plan.revising@: review the candidate, stop at the first approval, and
--- otherwise amend it and go again, with at most @n@ amendments. A run performs
--- between one and @n + 1@ reviews. A refusal counts as an objection, so the
--- outcome is never 'Abandoned'.
-revising :: Int -> a -> (a -> Workflow Verdict) -> (a -> Verdict -> Workflow a) -> Workflow (Outcome a)
-revising n a check amend = do
-  v <- check a
-  if approved v
-    then pure (Settled a)
-    else
-      if n <= 0
-        then pure (Unsettled a)
-        else amend a v >>= \a' -> revising (n - 1) a' check amend
+-- | The choice between the refusal branches of Lean's @Plan.revising@ and
+-- @Plan.revisingOn@. Approval and ordinary objections do not depend on it.
+data RefusalPolicy = AmendOnRefusal | AbandonOnRefusal
+  deriving (Eq, Show)
 
--- | @Plan.revisingOn@: the same revision, which a refusal abandons at once.
+-- | Review first and make at most the given number of amendments. A bound
+-- of @n >= 0@ permits one to @n + 1@ reviews. An amendment receives the
+-- reviewer's original verdict, including a refusal.
+--
+-- > reviseWith AmendOnRefusal   = revising
+-- > reviseWith AbandonOnRefusal = revisingOn
+reviseWith :: RefusalPolicy -> Int -> a -> (a -> Workflow Verdict) -> (a -> Verdict -> Workflow a) -> Workflow (Outcome a)
+reviseWith policy bound initial check amend = go bound initial
+  where
+    go n a = do
+      v <- check a
+      case (tag v, policy) of
+        (Approved, _) -> pure (Settled a)
+        (Refused, AbandonOnRefusal) -> pure (Abandoned a)
+        _ | n <= 0 -> pure (Unsettled a)
+          | otherwise -> amend a v >>= go (n - 1)
+
+-- | @Plan.revising@: a refusal counts as an objection. An exhausted revision
+-- returns its last candidate as 'Unsettled' and never returns 'Abandoned'.
+revising :: Int -> a -> (a -> Workflow Verdict) -> (a -> Verdict -> Workflow a) -> Workflow (Outcome a)
+revising = reviseWith AmendOnRefusal
+
+-- | @Plan.revisingOn@: a refusal abandons the revision at once.
 revisingOn :: Int -> a -> (a -> Workflow Verdict) -> (a -> Verdict -> Workflow a) -> Workflow (Outcome a)
-revisingOn n a check amend = do
-  v <- check a
-  case tag v of
-    Approved -> pure (Settled a)
-    Refused -> pure (Abandoned a)
-    Objected
-      | n <= 0 -> pure (Unsettled a)
-      | otherwise -> amend a v >>= \a' -> revisingOn (n - 1) a' check amend
+revisingOn = reviseWith AbandonOnRefusal
 
 -- | @[[World]]@ = a total answer sheet: every question has one answer.
 newtype World = World (forall a. Question a -> a)

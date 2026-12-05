@@ -22,7 +22,7 @@ harden spec = do
     Draft a patch satisfying:
     {spec}
     Reply with a unified diff only.|])
-  result <- revising 2 draft review amend
+  result <- reviseWith AmendOnRefusal 2 draft review amend
   case result of
     Settled patch -> do
       ok <- ask (flag (person "owner") [prompt|

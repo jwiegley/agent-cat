@@ -60,5 +60,34 @@ recordFields = do
     check "same judge projection" (project fs v == oldRead v && run world w == oldRead v)
     check "one unchanged judge question" ([key asked | Event asked _ <- trace world w] == [key q])
 
+refusalPolicies :: IO ()
+refusalPolicies = do
+  let objection = objecting ["revise"]
+      cases = [(policy, 2, [approve], Settled []) | policy <- both]
+           ++ [(policy, 0, [objection], Unsettled []) | policy <- both]
+           ++ [(policy, 2, [objection, approve], Settled [objection]) | policy <- both]
+           ++ [(policy, 2, replicate 3 objection, Unsettled [objection, objection]) | policy <- both]
+           ++ [(AmendOnRefusal, 0, [Declined], Unsettled []),
+               (AmendOnRefusal, 2, [Declined, approve], Settled [Declined]),
+               (AbandonOnRefusal, 0, [Declined], Abandoned []),
+               (AbandonOnRefusal, 1, [objection, Declined], Abandoned [objection])]
+      both = [AmendOnRefusal, AbandonOnRefusal]
+      review vs = ask (verdict (redraw (model "critic") (length vs)) "review")
+      amend vs v = (vs ++ [v]) <$ ask (text (model "editor") "amend")
+  forM_ cases $ \(policy, budget, replies, expected) -> do
+    let world = World (\q -> case qCode q of
+          CVerdict -> case drop (qDraw q) replies of
+            v : _ -> v
+            [] -> error "extra review"
+          _ -> sheet q)
+        legacy = case policy of
+          AmendOnRefusal -> revising
+          AbandonOnRefusal -> revisingOn
+        codes = concat (replicate (length (candidate expected)) ["verdict", "text"]) ++ ["verdict"]
+    forM_ [reviseWith policy, legacy] $ \loop -> do
+      let w = loop budget [] review amend
+      check ("revision outcome and original verdict: " ++ show policy) (run world w == expected)
+      check "review before every amendment and after the last" ([codeName (qCode q) | Event q _ <- trace world w] == codes)
+
 main :: IO ()
-main = namedBatches >> recordFields
+main = namedBatches >> recordFields >> refusalPolicies

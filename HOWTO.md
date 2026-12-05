@@ -93,6 +93,12 @@ not repeat the property names in a parser. A reply that fails the schema
 follows the existing structured decoder. Whether a well-formed answer is
 useful, such as whether its title may be blank, remains a workflow decision.
 
+Use `reviseWith AmendOnRefusal` when a reviewer declining to answer is reason
+to amend the candidate, or `reviseWith AbandonOnRefusal` when it must end the
+revision immediately. The numeric bound counts amendments, not reviews. The
+initial candidate is reviewed even when the bound is zero. The earlier names
+`revising` and `revisingOn` remain available for these respective policies.
+
 ## Build the package
 
 Use Nix and direnv from the repository root. If the checkout does not yet have
