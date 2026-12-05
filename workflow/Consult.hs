@@ -4,17 +4,16 @@
 module Consult (consult) where
 
 import Agentic
-import qualified Data.Aeson as A
-import qualified Data.ByteString.Lazy as BL
 import qualified Data.Text as T
-import qualified Data.Text.Encoding as TE
 
 consult :: Panel -> Text -> Workflow (Either Text Text)
 consult panel question = roundOf (1 :: Int) ""
   where
     header = panelScope panel <> "/" <> tierName (panelTier panel) <> " · panel: "
       <> T.intercalate ", " (members panel) <> " · SUPER judge: " <> judge panel
-    judgment = (,,) <$> textListField "commonGround" <*> textField "answer" <*> textListField "disagreements"
+    judgment = (,,) <$> textListField "commonGround"
+                    <*> textField "answer"
+                    <*> textListField "disagreements"
     roundOf n feedback = do
       let label = header <> " · round " <> T.pack (show n)
           context = "Round " <> T.pack (show n) <> "\nQuestion:\n" <> question <> if T.null feedback then "" else "\n\nPrevious judgment:\n" <> feedback
@@ -31,7 +30,7 @@ consult panel question = roundOf (1 :: Int) ""
              "In commonGround, list only positions all contributors actually share. Use [] if there are none. " <>
              "Keep your own synthesis or proposed compromise in answer, not in commonGround. " <>
              "List substantive unresolved points in disagreements. Use [] there only for genuine consensus.\n\n" <> context <>
-             "\n\nContributions as [provider/model, answer] pairs:\n" <> TE.decodeUtf8 (BL.toStrict (A.encode contributions)))
+             "\n\nContributions as [provider/model, answer] pairs:\n" <> jsonText contributions)
           case reply of
             Just (common, answer, points)
               | all (not . T.null . T.strip) (answer : common ++ points), not (null common && null points) ->

@@ -8,7 +8,9 @@ import Agentic
 import qualified Data.Aeson as A
 import Data.Aeson ((.:), (.=))
 import Data.Aeson.Types (parseMaybe)
+import qualified Data.ByteString.Lazy as BL
 import Data.Functor.Const (Const (..))
+import qualified Data.Text.Encoding as TE
 
 check :: String -> Bool -> IO ()
 check label ok = unless ok (fail label)
@@ -89,5 +91,12 @@ refusalPolicies = do
       check ("revision outcome and original verdict: " ++ show policy) (run world w == expected)
       check "review before every amendment and after the last" ([codeName (qCode q) | Event q _ <- trace world w] == codes)
 
+jsonRendering :: IO ()
+jsonRendering = do
+  let contributions :: [(Text, Text)]
+      contributions = [("p/one", "\"quoted\"\nnext"), ("q/two", "back\\slash café 住 🪁")]
+  forM_ [[], take 1 contributions, contributions, reverse contributions] $ \xs ->
+    check "exact JSON contribution bytes" (TE.encodeUtf8 (jsonText xs) == BL.toStrict (A.encode xs))
+
 main :: IO ()
-main = namedBatches >> recordFields >> refusalPolicies
+main = namedBatches >> recordFields >> refusalPolicies >> jsonRendering

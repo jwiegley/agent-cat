@@ -16,6 +16,7 @@ module Agentic.Schema
     decodeJson,
     schemaJson,
     renderSchema,
+    jsonText,
     Fields,
     textField,
     textListField,
@@ -115,4 +116,10 @@ schemaJson = \case
     ty t = object ["type" .= t]
 
 renderSchema :: Schema -> Text
-renderSchema = TE.decodeUtf8 . BL.toStrict . A.encode . schemaJson
+renderSchema = jsonText . schemaJson
+
+-- | The UTF-8 JSON encoding of a value, as text for an authored prompt.
+--
+-- > TE.encodeUtf8 (jsonText a) = BL.toStrict (A.encode a)
+jsonText :: A.ToJSON a => a -> Text
+jsonText = TE.decodeUtf8 . BL.toStrict . A.encode

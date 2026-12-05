@@ -34,7 +34,7 @@ where
 
 import Agentic.Answer
 import Agentic.Routing (Panel, Tier, panelTiers, tierName)
-import Agentic.Schema (decodeJson, renderSchema, schemaJson)
+import Agentic.Schema (decodeJson, jsonText, renderSchema, schemaJson)
 import Agentic.Workflow
 import Control.Exception (Exception, throwIO)
 import Control.Monad (forM, forM_, unless)
@@ -50,7 +50,6 @@ import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
-import qualified Data.Text.Encoding as TE
 import Data.Type.Equality ((:~:) (Refl))
 import System.IO
 
@@ -133,7 +132,7 @@ sayAnswer c a = case c of
   CVerdict -> sayVerdict a
   CFlag -> sayFlag a
   CAck -> "done"
-  CJson _ -> TE.decodeUtf8 (BL.toStrict (A.encode a))
+  CJson _ -> jsonText a
 
 -- | An answer as data.
 answerJson :: Code a -> a -> Value

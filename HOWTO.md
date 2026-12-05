@@ -82,7 +82,9 @@ answers. For example, `askNamed [(ref, questionFor ref) | ref <- members panel]`
 puts the questions in one group and returns the `(ref, answer)` pairs in the
 same order. Labels need not be unique. Use `panelText` when the next reader
 needs the replies as named, escaped text blocks instead of pairs. Use a
-separate `ask` when an earlier answer determines the next question.
+separate `ask` when an earlier answer determines the next question. When a
+prompt calls for JSON rather than fenced text, `jsonText contributions` renders
+the pairs as JSON and preserves their order.
 
 A `Fields a` description gives each required JSON property a distinct name and
 combines the typed values with ordinary applicative notation. For example,
