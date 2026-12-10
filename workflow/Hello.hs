@@ -9,14 +9,26 @@ import Data.String.Interpolate (__i)
 
 hello :: Workflow Text
 hello = do
-  subject <- ask (text (model "namer") [__i|
+  subject <-
+    ask
+      ( text
+          (model "namer")
+          [__i|
     Name one thing worth greeting.
-    #{brief}|])
-  greeting <- ask (text (model "greeter") [__i|
+    #{brief}|]
+      )
+  greeting <-
+    ask
+      ( text
+          (model "greeter")
+          [__i|
     Write a greeting for this, and nothing else:
     #{subject}
-    #{brief}|])
-  act (tool "say") [__i|
+    #{brief}|]
+      )
+  act
+    (tool "say")
+    [__i|
     Say it:
     #{greeting}|]
   pure greeting

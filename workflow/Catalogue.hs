@@ -13,18 +13,19 @@ import Review (review)
 -- | A catalogue entry selects a dialogue from its argument. A 'TierEntry'
 -- also requires a panel from the session snapshot. Once bound, either
 -- dialogue runs in the same engine. A tier workflow can reject a judgment.
-data Entry = Entry
-  { name :: Text,
-    summary :: Text,
-    argument :: Text,
-    build :: Text -> Workflow Text
-  }
+data Entry
+  = Entry
+      { name :: Text,
+        summary :: Text,
+        argument :: Text,
+        build :: Text -> Workflow Text
+      }
   | TierEntry
-  { name :: Text,
-    summary :: Text,
-    argument :: Text,
-    buildForPanel :: Panel -> Text -> Workflow (Either Text Text)
-  }
+      { name :: Text,
+        summary :: Text,
+        argument :: Text,
+        buildForPanel :: Panel -> Text -> Workflow (Either Text Text)
+      }
 
 catalogue :: [Entry]
 catalogue =

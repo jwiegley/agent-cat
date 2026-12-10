@@ -19,18 +19,31 @@ flagSpec = "Reply with exactly yes or no."
 
 harden :: Text -> Workflow Text
 harden spec = do
-  draft <- ask (text author [__i|
+  draft <-
+    ask
+      ( text
+          author
+          [__i|
     Draft a patch satisfying:
     #{spec}
-    Reply with a unified diff only.|])
+    Reply with a unified diff only.|]
+      )
   result <- reviseWith AmendOnRefusal 2 draft review amend
   case result of
     Settled patch -> do
-      ok <- ask (flag (person "owner") [__i|
+      ok <-
+        ask
+          ( flag
+              (person "owner")
+              [__i|
         Apply this patch?
         #{patch}
-        #{flagSpec}|])
-      when ok $ act (tool "apply") [__i|
+        #{flagSpec}|]
+          )
+      when ok $
+        act
+          (tool "apply")
+          [__i|
         Apply:
         #{patch}
         Write the patched file here, then reply DONE.|]
@@ -41,25 +54,36 @@ harden spec = do
 
     review patch =
       panel
-        [ verdict (model "reviewer-correct") [__i|
+        [ verdict
+            (model "reviewer-correct")
+            [__i|
             #{guide}
             Is this patch correct?
             #{patch}
             #{verdictSpec}|],
-          verdict (model "reviewer-secure") [__i|
+          verdict
+            (model "reviewer-secure")
+            [__i|
             #{guide}
             Is this patch secure?
             #{patch}
             #{verdictSpec}|],
-          verdict (model "reviewer-simple") [__i|
+          verdict
+            (model "reviewer-simple")
+            [__i|
             Could this patch be simpler?
             #{patch}
             #{verdictSpec}|]
         ]
 
-    amend patch objections = ask (text author [__i|
+    amend patch objections =
+      ask
+        ( text
+            author
+            [__i|
       #{guide}
       Revise this patch:
       #{patch}
       #{say objections}
-      Reply with the revised diff only.|])
+      Reply with the revised diff only.|]
+        )
