@@ -6,6 +6,7 @@
 module Harden (harden) where
 
 import Agentic
+import Data.String.Interpolate (__i)
 
 guide :: Text
 guide = "House style: two-space indent, no tabs, every public name documented, and failures returned rather than raised."
@@ -18,20 +19,20 @@ flagSpec = "Reply with exactly yes or no."
 
 harden :: Text -> Workflow Text
 harden spec = do
-  draft <- ask (text author [prompt|
+  draft <- ask (text author [__i|
     Draft a patch satisfying:
-    {spec}
+    #{spec}
     Reply with a unified diff only.|])
   result <- reviseWith AmendOnRefusal 2 draft review amend
   case result of
     Settled patch -> do
-      ok <- ask (flag (person "owner") [prompt|
+      ok <- ask (flag (person "owner") [__i|
         Apply this patch?
-        {patch}
-        {flagSpec}|])
-      when ok $ act (tool "apply") [prompt|
+        #{patch}
+        #{flagSpec}|])
+      when ok $ act (tool "apply") [__i|
         Apply:
-        {patch}
+        #{patch}
         Write the patched file here, then reply DONE.|]
       pure patch
     other -> pure (candidate other)
@@ -40,25 +41,25 @@ harden spec = do
 
     review patch =
       panel
-        [ verdict (model "reviewer-correct") [prompt|
-            {guide}
+        [ verdict (model "reviewer-correct") [__i|
+            #{guide}
             Is this patch correct?
-            {patch}
-            {verdictSpec}|],
-          verdict (model "reviewer-secure") [prompt|
-            {guide}
+            #{patch}
+            #{verdictSpec}|],
+          verdict (model "reviewer-secure") [__i|
+            #{guide}
             Is this patch secure?
-            {patch}
-            {verdictSpec}|],
-          verdict (model "reviewer-simple") [prompt|
+            #{patch}
+            #{verdictSpec}|],
+          verdict (model "reviewer-simple") [__i|
             Could this patch be simpler?
-            {patch}
-            {verdictSpec}|]
+            #{patch}
+            #{verdictSpec}|]
         ]
 
-    amend patch objections = ask (text author [prompt|
-      {guide}
+    amend patch objections = ask (text author [__i|
+      #{guide}
       Revise this patch:
-      {patch}
-      {objections}
+      #{patch}
+      #{say objections}
       Reply with the revised diff only.|])

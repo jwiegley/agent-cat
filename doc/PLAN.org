@@ -11189,6 +11189,24 @@ Acceptance: each of the three missing cases has its own key outcome text, and a 
 ]
 #+end_src
 
+* DONE [#C] Use string-interpolate in authored workflows
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-mbjw
+:LABELS:   []
+:ISSUE_TYPE: task
+:CREATED:  [2026-12-10 Thu 00:00]
+:MODIFIED: [2026-12-10 Thu 00:05]
+:CREATED_BY: johnw
+:FINISHED: [2026-12-10 Thu 00:05]
+:CLOSE_REASON: All four workflows now use string-interpolate. The Nix build passed, and nine before-and-after engine transcripts matched byte for byte.
+:SOURCE_REPO: agent-cat
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat
+:ORIGINAL_SIZE: 0
+:END:
+
+Render the same prompts, notes, and results using readable interpolation in the four catalogue workflows.
+
 * DONE [#B] Fix Pi custom overlay completion ownership for native workflow dialogs
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17

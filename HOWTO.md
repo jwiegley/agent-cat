@@ -53,13 +53,18 @@ for a Boolean answer, and returns text. It makes no model call.
 
 module Greeting (greet) where
 
-import Agentic (Text, Workflow, ask, flag, person, prompt)
+import Agentic (Text, Workflow, ask, flag, person)
+import Data.String.Interpolate (i)
 
 greet :: Text -> Workflow Text
 greet who = do
-  ok <- ask (flag (person "operator") [prompt|Greet {who}?|])
-  pure (if ok then "Hello, " <> who <> "!" else "No greeting.")
+  ok <- ask (flag (person "operator") [i|Greet #{who}?|])
+  pure (if ok then [i|Hello, #{who}!|] else "No greeting.")
 ```
+
+The `i` quoter from `string-interpolate` inserts the value of each `#{…}`
+expression. For an indented multiline prompt, use `__i` from the same module.
+It strips the block's common indentation without changing the inserted text.
 
 Add `Greeting` to the library's `exposed-modules` in `agentic.cabal`. Import
 `Greeting (greet)` in `workflow/Catalogue.hs`, then add this element to the

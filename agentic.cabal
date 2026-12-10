@@ -20,6 +20,7 @@ common settings
 
 library
   import:          settings
+  build-depends:   string-interpolate
   hs-source-dirs:  dsl/src engine/src workflow
   exposed-modules:
     Agentic

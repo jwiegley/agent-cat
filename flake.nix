@@ -11,7 +11,7 @@
       let
         pkgs = import nixpkgs { inherit system; };
 
-        ghc = pkgs.haskellPackages.ghcWithPackages (p: [ p.aeson ]);
+        ghc = pkgs.haskellPackages.ghcWithPackages (p: [ p.aeson p.string-interpolate ]);
 
         # The installed Pi extension resolves the engine from this package.
         packageSource = pkgs.lib.fileset.toSource {
