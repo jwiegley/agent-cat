@@ -35,6 +35,7 @@ library
     Harden
     Hello
     Review
+    Translate
 
 executable agent-cat
   import:         settings

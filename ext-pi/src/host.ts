@@ -153,6 +153,9 @@ export class Host {
       const child = spawn(program, args, { cwd: this.ctx.cwd, signal });
       let out = "";
       let err = "";
+      // Decode across chunk boundaries, including multibyte Persian characters.
+      child.stdout.setEncoding("utf8");
+      child.stderr.setEncoding("utf8");
       child.stdout.on("data", (chunk) => {
         out += chunk;
         step.stream = out.slice(-2000);

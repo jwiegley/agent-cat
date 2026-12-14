@@ -18,6 +18,7 @@ interface Entry {
   summary: string;
   argument: string;
   multiline?: boolean;
+  document?: boolean;
 }
 
 // Resolve the engine beside the installed extension to use the paired build.
@@ -37,7 +38,8 @@ export default function agentCat(pi: ExtensionAPI): void {
     bold: (text) => ctx.ui.theme.bold(text),
   });
 
-  const start = async (ctx: ExtensionContext, name: string, argument: string) => {
+  const start = async (ctx: ExtensionContext, entry: Entry, argument: string) => {
+    const { name, document } = entry;
     if (driver) return ctx.ui.notify(`The workflow ${driver.run.name} is still running. /wf-stop stops it.`, "warning");
     const changed = (): void => {
       // A late stream or child-close callback must not repaint a newer run.
@@ -45,7 +47,7 @@ export default function agentCat(pi: ExtensionAPI): void {
       const run = started.run;
       if (run.state === "running") {
         const width = Math.max(40, (process.stdout.columns ?? 100) - 2);
-        ctx.ui.setWidget("agent-cat", widgetLines(run, Date.now(), width, styleOf(ctx)));
+        ctx.ui.setWidget("agent-cat", widgetLines(run, Date.now(), width, styleOf(ctx), 6, document));
         const running = run.items.filter((item) => item.kind === "step" && item.step.state === "running").length;
         ctx.ui.setStatus("agent-cat", `wf ${run.name}: ${running} running`);
       } else {
@@ -63,8 +65,13 @@ export default function agentCat(pi: ExtensionAPI): void {
       name,
       argument,
       cwd: ctx.cwd,
+      document,
       routing: (tier) => routed.bind(tier),
-      serve: (step, signal) => routed.bound ? routed.serve(step, signal, changed) : host.serve(step, signal),
+      serve: (step, signal) => {
+        if (routed.bound) return routed.serve(step, signal, changed);
+        if (document && step.party.kind === "model") return routed.isolated(step, signal, changed);
+        return host.serve(step, signal);
+      },
       onChange: changed,
     });
     driver = started;
@@ -108,7 +115,7 @@ export default function agentCat(pi: ExtensionAPI): void {
         }
       }
       // The command returns at once, so the editor stays free while the run proceeds.
-      void start(ctx, entry.name, argument).catch((error) => ctx.ui.notify(`agent-cat: ${(error as Error).message}`, "error"));
+      void start(ctx, entry, argument).catch((error) => ctx.ui.notify(`agent-cat: ${(error as Error).message}`, "error"));
     },
   });
 

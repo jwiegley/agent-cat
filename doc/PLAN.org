@@ -10489,6 +10489,24 @@ Non-blocking findings of fess audit fess/pc-PC27-r1.md (2026-10-01) on subtask P
 
 Disclosed limitations of the implementer: e is offered only when the snapshot shows a verified result; the TUI keeps the outcome of the latest export only and does not list the existing exports of a run; tui/ci/tui.sh, ALLBUILD and the N=1 journey were not run.
 
+* DONE [#C] Restore reviewed Persian and English translation in Pi
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-kizd
+:LABELS:   []
+:ISSUE_TYPE: task
+:CREATED:  [2026-12-14 Mon 15:00]
+:MODIFIED: [2026-12-14 Mon 15:10]
+:CREATED_BY: johnw
+:FINISHED: [2026-12-14 Mon 15:10]
+:CLOSE_REASON: Restored /wf translate with isolated panels, packaged reference material and checked session delivery. Verified all three directions in live Pi, the paired Nix build and offline regression tests.
+:SOURCE_REPO: agent-cat
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat
+:ORIGINAL_SIZE: 0
+:END:
+
+Port the translation workflows with source file input, specialist panels and verified in-session delivery.
+
 * DONE [#B] Wiggum run: decide verb for decision models
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17

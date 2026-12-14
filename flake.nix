@@ -34,6 +34,13 @@
           nativeBuildInputs = [ ghc pkgs.cabal-install ];
           LANG = "C.UTF-8";
           dontConfigure = true;
+          # Pi may run in any directory. Pin the interpreter and the complete
+          # set of translation resources beside the matching engine.
+          postPatch = ''
+            substituteInPlace workflow/Translate.hs \
+              --replace-fail '"python3"' '"${pkgs.python3}/bin/python3"' \
+              --replace-fail '"workflow/translation/stage.py"' "\"$out/libexec/translation/stage.py\""
+          '';
           buildPhase = ''
             runHook preBuild
             export HOME="$TMPDIR/home"
@@ -50,7 +57,8 @@
             runHook preInstall
             install -D -m 0755 "$(cabal --store-dir="$TMPDIR/cabal-store" --active-repositories=:none \
               list-bin --offline --builddir="$TMPDIR/dist" exe:agent-cat)" "$out/bin/agent-cat"
-            mkdir -p "$out/ext-pi"
+            mkdir -p "$out/ext-pi" "$out/libexec"
+            cp -R workflow/translation "$out/libexec/"
             cp -R ext-pi/package.json ext-pi/src "$out/ext-pi/"
             runHook postInstall
           '';

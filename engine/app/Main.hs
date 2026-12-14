@@ -23,6 +23,14 @@ import System.IO (hPutStrLn, stderr)
 runEntry :: Host -> Entry -> T.Text -> IO T.Text
 runEntry host entry input = case entry of
   Entry {build = workflow} -> runWith host (workflow input)
+  DocumentEntry {buildDocument = workflow} -> do
+    -- Keep pasted documents out of process listings and avoid argv size limits.
+    source <- if T.null input
+      then receive host >>= \reply -> case reply of
+        Just (A.String body) -> pure body
+        _ -> throwIO (Failure "Pi supplied no document.")
+      else pure input
+    runWith host (workflow source) >>= either (throwIO . Failure) pure
   TierEntry {buildForPanel = workflow} -> do
     let (tier, question) = tierQuestion input
         require :: Either T.Text a -> IO a
@@ -45,6 +53,7 @@ main = do
   case args of
     ["list"] ->
       BL.putStrLn (A.encode [object (["name" .= name e, "summary" .= summary e, "argument" .= argument e] ++ case e of
+        DocumentEntry {} -> ["multiline" .= True, "document" .= True]
         TierEntry {} -> ["multiline" .= True]
         Entry {} -> []) | e <- catalogue])
     ("run" : n : rest) -> case find ((== T.pack n) . name) catalogue of

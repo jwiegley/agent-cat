@@ -4,6 +4,48 @@ Pi runs workflows from the catalogue compiled into `agent-cat`. Add a Haskell
 module, register it in the catalogue, and build the paired engine and Pi
 extension.
 
+## Translate a passage or a document
+
+Select a model in Pi and submit the source in the same message as the command.
+The following examples use inline text and a filename relative to the session
+directory. A filename with spaces needs no quotation marks.
+
+```text
+/wf translate The friends gathered to pray for the children of the village.
+/wf translate ای دوست، در راه عدل گام بردار.
+/wf translate يا أهل العالم، اسلكوا سبيل العدل.
+/wf translate ./Source texts/letter.txt
+```
+
+The command accepts multiline text or a regular UTF-8 file. A single line
+that names an existing file selects that file. Absolute paths, paths beginning
+with `./`, `../` or `~/`, and names ending in `.txt`, `.md` or `.org` are
+also treated as filenames when missing. Use `--text` before literal text
+that resembles a path, or `--file` before an ambiguous filename. Pi sends
+the source to the selected model. The workflow does not write any files.
+
+The predominant script determines the direction for the whole document.
+English goes into Persian. Persian and Arabic, including passages that mix
+the two, go into English. The workflow uses the terminology and institutional
+register of the Bahá’í World Centre for Persian and the translation register
+of Shoghi Effendi for English. The input limit is 16 MiB and 64 sections of
+about 2,000 words each. Divide very long passages at natural boundaries.
+
+The workflow prepares a brief, drafts the translation and conducts two
+rounds of independent back-translation, specialist review and synthesis.
+Each full section requires 19 model calls, including six concurrent reviews
+per round. A short English source of fewer than 25 words retains the fidelity
+review alone. A Persian or Arabic phrase may bypass review only if the brief
+identifies a fragment and the length and punctuation checks agree.
+
+Only the final report enters the conversation. It contains the complete
+translation after every section passes verification, or an error if the run
+fails. `/wf-view` shows the intermediate steps. These checks do not establish
+linguistic accuracy or confer authority on a translation.
+
+Use the paired Nix build and the Pi launch command under **Run in Pi** below
+when the installed catalogue does not yet include `translate`.
+
 ## Consult a smart-router tier
 
 In a Pi session with agent-cat and a smart-router that provides the live tier
@@ -78,7 +120,11 @@ The first field is the `/wf` name. The second describes the workflow in the
 picker. The third labels the argument prompt. The fourth builds the workflow
 from that argument. A `TierEntry` instead receives a `Panel` from the session
 and the question after the optional tier. See `workflow/Consult.hs` for its
-builder. Returning `Left` reports a failure rather than a workflow result.
+builder. A `DocumentEntry` receives the unsplit text or filename through
+standard input. Each model request receives only its own prompt and has no
+tools or conversation history. The translation workflow uses this isolation
+so that a back-translator cannot read the source. Returning `Left` reports a
+failure rather than a workflow result.
 
 ## Combine questions and read their replies
 
@@ -122,7 +168,14 @@ out=$(direnv exec . nix build --no-link --print-out-paths .#agent-cat)
 ```
 
 The list should include `greet`. The output contains both the compiled engine
-and its matching Pi extension.
+and its matching Pi extension. To check translation without contacting a
+provider, set `PI_PACKAGE_DIR` to the installed Pi package directory and run
+these commands with `out` set as above:
+
+```sh
+direnv exec . env PI_PACKAGE_DIR="$PI_PACKAGE_DIR" ext-pi/ci/check.sh
+direnv exec . node --experimental-transform-types ext-pi/ci/translate.test.mjs "$out/bin/agent-cat"
+```
 
 ## Run in Pi
 

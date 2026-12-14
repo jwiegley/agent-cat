@@ -84,7 +84,7 @@ export function headline(run: Run, now: number, style: Style): string {
 }
 
 /** The widget above the editor: the headline, the latest note, and the latest steps. */
-export function widgetLines(run: Run, now: number, width: number, style: Style, limit = 6): string[] {
+export function widgetLines(run: Run, now: number, width: number, style: Style, limit = 6, progressOnly = false): string[] {
   const lines = [headline(run, now, style)];
   const note = run.items.filter((item) => item.kind === "note").at(-1);
   if (note?.kind === "note") lines.push(style.fg("accent", `  ${oneLine(note.text, width - 2)}`));
@@ -94,7 +94,12 @@ export function widgetLines(run: Run, now: number, width: number, style: Style, 
   const recent = all.filter((step) => step.state !== "running").slice(-Math.max(1, limit - running.length));
   const shown = [...recent, ...running].sort((a, b) => a.id - b.id);
   if (shown.length < all.length) lines.push(style.fg("dim", `  … ${all.length - shown.length} earlier steps`));
-  for (const step of shown) lines.push(`  ${stepLine(step, now, width - 2, style)}`);
+  for (const step of shown) {
+    // Document prompts and intermediate text belong in the inspector only.
+    lines.push(progressOnly
+      ? `  ${mark(step, now, style)} ${step.id} ${oneLine(step.party.name, width - 12)}`
+      : `  ${stepLine(step, now, width - 2, style)}`);
+  }
   if (run.state === "failed" || run.state === "stopped") lines.push(style.fg("error", `  ${oneLine(run.error ?? "", width - 2)}`));
   lines.push(style.fg("dim", "  /wf-view inspects every step · /wf-stop stops the run"));
   return lines;

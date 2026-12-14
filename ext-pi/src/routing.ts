@@ -7,6 +7,10 @@ import type { Reply } from "./drive.ts";
 const TIERS = ["low", "medium", "high", "super"] as const;
 const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 type Tier = typeof TIERS[number];
+type Model = NonNullable<ExtensionContext["model"]>;
+
+// Only these locally constructed errors may cross the provider boundary.
+class Refused extends Error {}
 export interface Snapshot { scope: "personal" | "work"; tiers: Record<Tier, string[]> }
 const isTier = (s: unknown): s is Tier => TIERS.some((t) => t === s);
 
@@ -53,10 +57,28 @@ export class RoutedRun {
     const assigned = step.tier;
     if (!isTier(assigned) || (assigned !== tier && assigned !== "super") || !snapshot.tiers[assigned].includes(ref)) return fail("no assignment in the selected tier");
     const sep = ref.indexOf("/");
+    return this.#question(step, signal, changed, ref, () => {
+      let live: Snapshot;
+      try { live = this.read(); } catch { throw new Refused("smart-router scope or tiers are unreadable"); }
+      if (live.scope !== snapshot.scope) throw new Refused(`scope changed from ${snapshot.scope} to ${live.scope}`);
+      if (!live.tiers[assigned].includes(ref)) throw new Refused(`no longer eligible in the assigned ${assigned} tier`);
+      const model = this.ctx.modelRegistry.find(ref.slice(0, sep), ref.slice(sep + 1));
+      if (!model || `${model.provider}/${model.id}` !== ref) throw new Refused("physical model not registered");
+      return model;
+    });
+  }
+
+  /** One document question, without the conversation, skills, project files or tools. */
+  async isolated(step: Step, signal: AbortSignal, changed: (step: Step) => void): Promise<Reply> {
+    const model = this.ctx.model;
+    if (!model) return { error: "Pi has no model selected" };
+    return this.#question(step, signal, changed, `${model.provider}/${model.id}`, () => model);
+  }
+
+  async #question(step: Step, signal: AbortSignal, changed: (step: Step) => void, ref: string, select: () => Model): Promise<Reply> {
+    const fail = (reason: string): Reply => ({ error: `${ref}: ${reason}` });
     const mode = THINKING.find((level) => level === step.mode) ?? this.ctx.thinkingLevel;
     const reasoning = mode === "off" ? undefined : mode;
-    // Only these locally constructed errors may cross the provider boundary.
-    class Refused extends Error {}
     try {
       if (signal.aborted) return fail("stopped");
       const retry = SettingsManager.inMemory(this.settings()).getRetrySettings();
@@ -64,12 +86,7 @@ export class RoutedRun {
       const answer = await retryAssistantCall(async () => {
         status = undefined;
         if (signal.aborted) throw new Refused("stopped");
-        let live: Snapshot;
-        try { live = this.read(); } catch { throw new Refused("smart-router scope or tiers are unreadable"); }
-        if (live.scope !== snapshot.scope) throw new Refused(`scope changed from ${snapshot.scope} to ${live.scope}`);
-        if (!live.tiers[assigned].includes(ref)) throw new Refused(`no longer eligible in the assigned ${assigned} tier`);
-        const model = this.ctx.modelRegistry.find(ref.slice(0, sep), ref.slice(sep + 1));
-        if (!model || `${model.provider}/${model.id}` !== ref) throw new Refused("physical model not registered");
+        const model = select();
         step.usedModel = ref;
         // Every attempt stays on this physical model. Pi owns its retry policy.
         const stream = this.ctx.modelRegistry.streamSimple(model, { messages: [{ role: "user", content: step.send, timestamp: Date.now() }] }, {
