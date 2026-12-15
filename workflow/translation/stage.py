@@ -297,6 +297,24 @@ def candidate_units(value, context, *, back=False):
     return value
 
 
+def align_decisions(records, key, kind, expected, label):
+    """Require a bijection, then restore the order used by downstream zip checks."""
+    require(isinstance(records, list), f"{label} must be a list")
+    indexed = {}
+    allowed = set(expected)
+    for record in records:
+        require(isinstance(record, dict) and key in record, f"{label} entry needs {key}")
+        identifier = record[key]
+        # In Python True == 1 and 1.0 == 1. Never use either as a glossary index.
+        require(type(identifier) is kind, f"{label} {key} must be {kind.__name__}")
+        require(identifier in allowed, f"{label} has unknown {key}; use only IDs supplied in termCandidates")
+        require(identifier not in indexed, f"{label} has duplicate {key} {identifier}")
+        indexed[identifier] = record
+    missing = [str(i) for i in expected if i not in indexed]
+    require(not missing, f"{label} missing {key}: {', '.join(missing[:10])}")
+    return [indexed[i] for i in expected]
+
+
 def check_brief(value, context):
     require_phase(context, "source")
     exact_keys(value, ("sourceReadings", "languages", "terminology", "sentenceFragment", "fragmentReason"), "preparation brief")
@@ -310,19 +328,20 @@ def check_brief(value, context):
     for unit in value["languages"]:
         exact_keys(unit, ("id", "language"), "language entry")
         require(unit["language"] in ("Arabic", "Persian", "mixed"), "unsupported source language")
-    decisions = value["terminology"]
-    require(isinstance(decisions, list) and len(decisions) == len(context["termCandidates"]) and [t.get("term") for t in decisions if isinstance(t, dict)] == [t["term"] for t in context["termCandidates"]], "terminology brief must classify every detected glossary entry in order")
+    decisions = align_decisions(value["terminology"], "term", int,
+                                [term["term"] for term in context["termCandidates"]], "terminology brief")
     for decision, term in zip(decisions, context["termCandidates"]):
         exact_keys(decision, ("term", "applications"), "terminology decision")
-        require(type(decision["term"]) is int, "term index must be an integer")
-        applications = decision["applications"]
-        require(isinstance(applications, list) and len(applications) == len(term["unitIds"]) and [a.get("unitId") for a in applications if isinstance(a, dict)] == term["unitIds"], "terminology applicability must cover every matching source unit in order")
+        applications = align_decisions(decision["applications"], "unitId", str, term["unitIds"],
+                                       f"applications for term {term['term']}")
+        decision["applications"] = applications
         conditional = "when " in term["notes"] or "also generic" in term["notes"] or "title" in term["notes"]
         for application in applications:
             exact_keys(application, ("unitId", "applies", "reason"), "terminology application")
             require(type(application["applies"]) is bool, "terminology applicability must be a boolean")
             nonempty(application["reason"], "terminology reason")
             require(application["applies"] or conditional, f"mandatory term cannot be waived: {term['source']}")
+    value["terminology"] = decisions
     require(type(value["sentenceFragment"]) is bool, "sentenceFragment must be a boolean")
     require(isinstance(value["fragmentReason"], str), "fragmentReason must be text")
     if value["sentenceFragment"]:
@@ -465,13 +484,20 @@ def prompt(stage, context):
                 "Report conflicts with the standing list. TERMS (fullGlossary) wins. Do not translate yet. "
                 'Return {"register":"...", "audience":"...", "purpose":"...", "terms":["..."], "conflicts":[]}.\n'
             ) + dump(source)
+        source["terminologyTemplate"] = [
+            {"term": t["term"], "applications": [
+                {"unitId": uid, "applies": None, "reason": ""} for uid in t["unitIds"]
+            ]} for t in context["termCandidates"]
+        ]
         return prefix + SOURCE_GROUNDING + (
             "Read each unit independently. Give its plain-English meaning including participants, images, "
             "contrasts, actions, relations and ambiguous readings based on vocalization, syntax and word division. "
             "Do not draft or rely on remembered translations. Use language exactly Arabic, Persian or mixed per unit. "
-            "Classify every termCandidates entry in order, copying its integer term index. For every matching "
-            "unitId in order, classify applicability separately, using the notes. Only conditional terms can be waived. "
-            "Use the full glossary to catch missed morphological forms. Set sentenceFragment true only if the whole "
+            "Copy terminologyTemplate into terminology. Replace each null with a boolean and each empty reason "
+            "with a nonempty explanation for that source unit. Keep every integer term ID and every unitId exactly "
+            "once within its term. Never renumber, quote an integer, omit or add IDs. Use termCandidates for "
+            "the meaning of each ID. Only conditional terms can be waived. The full glossary is reference only, "
+            "not a list of extra decisions. Set sentenceFragment true only if the whole "
             "input is less than a sentence, not a vocative followed by complete sentences. "
             "Return sourceReadings [{id,meaning}], languages [{id,language}], terminology "
             "[{term:integer,applications:[{unitId,applies:boolean,reason}]}], sentenceFragment:boolean, fragmentReason:string. "
@@ -634,6 +660,17 @@ def dispatch(action, args, body):
     context, remaining = unpack(body)
     if action == "section":
         return section(context, remaining)
+    if action == "assess-brief":
+        require_phase(context, "source")
+        try:
+            proposed = one_json(remaining)
+        except ValueError:
+            return {"accepted": "", "problem": "Expected one JSON object without duplicate keys or commentary."}
+        try:
+            accepted = accept("brief", context, proposed)
+        except Invalid as problem:
+            return {"accepted": "", "problem": str(problem)}
+        return {"accepted": dump(accepted), "problem": ""}
     if action == "accept":
         return accept(args[0], context, one_json(remaining))
     if action == "accept-reviews":

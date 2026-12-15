@@ -12210,6 +12210,24 @@ Run one explicitly authorized read-only/no-tool Factory Droid ACP acceptance wit
 ]
 #+end_src
 
+* DONE [#B] Validate translation terminology by identity and recover invalid briefs
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-o1m0
+:LABELS:   []
+:ISSUE_TYPE: bug
+:CREATED:  [2026-12-14 Mon 16:19]
+:MODIFIED: [2026-12-14 Mon 16:22]
+:CREATED_BY: johnw
+:FINISHED: [2026-12-14 Mon 16:22]
+:CLOSE_REASON: Validated exact glossary and unit coverage by typed ID. Added one bounded re-brief. Regression tests, 12 reorderings, and live Pi passage with three terms in two units passed.
+:SOURCE_REPO: agent-cat
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat
+:ORIGINAL_SIZE: 0
+:END:
+
+Accept complete decisions independent of order, fail closed on invalid coverage and make the model response contract explicit.
+
 * DONE [#D] Handoff: cite the D02 default-limit drafts failure and D01    :documentation:
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17

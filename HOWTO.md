@@ -38,6 +38,11 @@ per round. A short English source of fewer than 25 words retains the fidelity
 review alone. A Persian or Arabic phrase may bypass review only if the brief
 identifies a fragment and the length and punctuation checks agree.
 
+For English translations, the workflow matches glossary decisions by term
+and source unit, regardless of their order in the reply. If the brief fails
+validation, the model receives the diagnostic and one chance to produce a
+complete replacement. A second failure stops the run before drafting.
+
 Only the final report enters the conversation. It contains the complete
 translation after every section passes verification, or an error if the run
 fails. `/wf-view` shows the intermediate steps. These checks do not establish

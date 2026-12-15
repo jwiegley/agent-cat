@@ -25,7 +25,7 @@ async function run(argument, { language, target, fragment = false, fault } = {})
   const timer = setTimeout(() => done.reject(new Error("translation timed out")), 60000);
   const sourceEnglish = language === "English";
   function answer(name, question) {
-    const data = JSON.parse(question.split("\n\nReply with the text itself")[0].split("\n").at(-1));
+    const data = JSON.parse(question.split("\n\nReply with the text itself")[0].split("\n\nThe previous brief")[0].split("\n").at(-1));
     if (name === "brief") {
       if (sourceEnglish) {
         assert.equal(Object.keys(data.referenceLetters).length, 4);
@@ -34,15 +34,48 @@ async function run(argument, { language, target, fragment = false, fault } = {})
         return { register: "formal", audience: "friends", purpose: "report", terms: [], conflicts: [] };
       }
       assert.equal(data.fullGlossary.length, 43);
+      assert.deepEqual(data.terminologyTemplate, data.termCandidates.map(({ term, unitIds }) => ({
+        term, applications: unitIds.map(unitId => ({ unitId, applies: null, reason: "" })),
+      })));
+      const terminology = data.terminologyTemplate;
+      for (const { term, applications } of terminology) {
+        for (const app of applications) {
+          app.applies = true;
+          app.reason = `present: ${term}/${app.unitId}`;
+        }
+      }
+      if (fault === "reordered") {
+        assert.deepEqual(terminology.map(t => t.term), [8, 39, 42]);
+        terminology.reverse();
+        terminology[0].applications.reverse();
+      }
+      if (fault === "recover" && calls.length === 1) terminology.pop();
+      if (fault === "recover" && calls.length === 2) assert.match(question, /missing term: 42/);
+      if (fault === "missing") terminology.pop();
+      if (fault === "duplicate") terminology.push(terminology[0]);
+      if (fault === "unknown") terminology[0].term = 999;
+      if (fault === "boolean") terminology[0].term = true;
+      if (fault === "waived") terminology[0].applications[0].applies = false;
+      const applications = terminology.at(-1)?.applications;
+      if (fault === "missing-unit") applications.pop();
+      if (fault === "unknown-unit") applications[0].unitId = "p00000.s001";
+      if (fault === "duplicate-unit") applications.push(applications[0]);
+      if (fault === "bad-applies") applications[0].applies = "true";
       return {
         sourceReadings: data.units.map(({ id }) => ({ id, meaning: "The sense of the passage." })),
         languages: data.units.map(({ id }) => ({ id, language })),
-        terminology: data.termCandidates.map(({ term, unitIds }) => ({ term, applications: unitIds.map(unitId => ({ unitId, applies: true, reason: "present" })) })),
+        terminology,
         sentenceFragment: fragment, fragmentReason: fragment ? "vocative" : "",
       };
     }
     if (name === "draft") {
       assert(question.includes(sourceEnglish ? "World Centre" : "Shoghi Effendi"));
+      if (fault === "reordered" || fault === "recover") {
+        assert.deepEqual(data.brief.terminology.map(t => t.term), [8, 39, 42]);
+        assert.deepEqual(data.brief.terminology[2].applications.map(a => [a.unitId, a.reason]), [
+          ["p00001.s001", "present: 42/p00001.s001"], ["p00002.s001", "present: 42/p00002.s001"],
+        ]);
+      }
       return { units: data.units.map(({ id }) => ({ id, text: fragment ? target : sourceEnglish ? "پیش‌نویس" : "Draft: justice." })) };
     }
     if (name.startsWith("back-")) {
@@ -117,6 +150,27 @@ async function run(argument, { language, target, fragment = false, fault } = {})
 }
 
 try {
+  // Source order differs from glossary order. The last term spans both units.
+  const rich = "عدل و روح را به یاد آورید.\n\nعدل و ملکوت را به یاد آورید.";
+  const richTarget = "Remember justice, the spirit and the Kingdom.";
+  for (const fault of ["reordered", "recover"]) {
+    const { calls, content } = await run(rich, { language: "Persian", target: richTarget, fault });
+    assert(content.endsWith(`${richTarget}\n\n${richTarget}`), content);
+    assert.equal(calls.filter(name => name === "brief").length, fault === "recover" ? 2 : 1);
+    assert.equal(calls.at(-1), "verify");
+  }
+  for (const [fault, reason] of [
+    ["missing", "missing term: 42"], ["duplicate", "duplicate term 8"], ["unknown", "unknown term"],
+    ["boolean", "term must be int"], ["waived", "mandatory term cannot be waived"],
+    ["missing-unit", "missing unitId: p00002.s001"], ["duplicate-unit", "duplicate unitId"],
+    ["unknown-unit", "unknown unitId"], ["bad-applies", "must be a boolean"],
+  ]) {
+    const { calls, content } = await run(rich, { language: "Persian", target: richTarget, fault });
+    assert.deepEqual(calls, ["brief", "brief"], fault);
+    assert.match(content, /translate\*\* failed/);
+    assert(content.includes(reason), content);
+    assert(!content.includes(richTarget));
+  }
   const filename = "Arabic source.txt";
   await writeFile(join(cwd, filename), "\ufeff" + arabic);
   for (const [input, language, target, expected] of [
@@ -156,5 +210,5 @@ try {
     assert.match(content, expected);
     assert(!content.includes(en));
   }
-  console.log("Translation: registered command, three directions, two panels, isolation, verification, failure and delivery passed.");
+  console.log("Translation: three directions, glossary alignment and recovery, panels, isolation, verification, failure and delivery passed.");
 } finally { await rm(cwd, { recursive: true, force: true }); }
