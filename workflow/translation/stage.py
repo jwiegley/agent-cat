@@ -278,9 +278,8 @@ def require_phase(context, *phases):
 
 
 def candidate_units(value, context, *, back=False):
-    require(isinstance(value, list), "translation units must be a list")
-    expected = [u["id"] for u in context["units"]]
-    require([u.get("id") for u in value if isinstance(u, dict)] == expected, "missing, duplicated or reordered translation units")
+    # Identity, not position, decides coverage. Restore source order afterwards.
+    value = align_decisions(value, "id", str, [u["id"] for u in context["units"]], "translation units")
     for unit in value:
         exact_keys(unit, ("id", "text"), "translation unit")
         text = nonempty(unit["text"], "translation text")
@@ -307,7 +306,7 @@ def align_decisions(records, key, kind, expected, label):
         identifier = record[key]
         # In Python True == 1 and 1.0 == 1. Never use either as a glossary index.
         require(type(identifier) is kind, f"{label} {key} must be {kind.__name__}")
-        require(identifier in allowed, f"{label} has unknown {key}; use only IDs supplied in termCandidates")
+        require(identifier in allowed, f"{label} has unknown {key}; use only the supplied IDs")
         require(identifier not in indexed, f"{label} has duplicate {key} {identifier}")
         indexed[identifier] = record
     missing = [str(i) for i in expected if i not in indexed]
@@ -517,6 +516,7 @@ def prompt(stage, context):
         "\nIntegrate the reviews by priority, not by vote. Retain wording that already works. "
         "Base every decision on actual source usage, not scores or prior acceptance. "
         "Return units [{id,text}], decisions [{issueId,action:'accept'|'reject',reason}], notes:[string]. "
+        "Return every candidate unit, including unchanged ones, with its id exactly once. "
         "Address each current-round issue exactly once by its id. Explain rejections. "
         "Only units with accepted findings may change. With no accepted findings, preserve the candidate exactly. "
         "Rejected critical issues prevent delivery. No invented content or commentary in units.\n"
@@ -660,16 +660,17 @@ def dispatch(action, args, body):
     context, remaining = unpack(body)
     if action == "section":
         return section(context, remaining)
-    if action == "assess-brief":
-        require_phase(context, "source")
+    if action == "assess":
+        # A reply that fails validation is reported, not fatal, so the
+        # workflow can ask once more. "accept" remains the final, fatal check.
         try:
             proposed = one_json(remaining)
         except ValueError:
             return {"accepted": "", "problem": "Expected one JSON object without duplicate keys or commentary."}
         try:
-            accepted = accept("brief", context, proposed)
-        except Invalid as problem:
-            return {"accepted": "", "problem": str(problem)}
+            accepted = accept(args[0], context, proposed)
+        except (Invalid, KeyError, TypeError, IndexError, AttributeError) as problem:
+            return {"accepted": "", "problem": f"{type(problem).__name__}: {problem}"}
         return {"accepted": dump(accepted), "problem": ""}
     if action == "accept":
         return accept(args[0], context, one_json(remaining))

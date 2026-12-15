@@ -25,7 +25,7 @@ async function run(argument, { language, target, fragment = false, fault } = {})
   const timer = setTimeout(() => done.reject(new Error("translation timed out")), 60000);
   const sourceEnglish = language === "English";
   function answer(name, question) {
-    const data = JSON.parse(question.split("\n\nReply with the text itself")[0].split("\n\nThe previous brief")[0].split("\n").at(-1));
+    const data = JSON.parse(question.split("\n\nReply with the text itself")[0].split("\n\nThe previous reply")[0].split("\n").at(-1));
     if (name === "brief") {
       if (sourceEnglish) {
         assert.equal(Object.keys(data.referenceLetters).length, 4);
@@ -97,10 +97,16 @@ async function run(argument, { language, target, fragment = false, fault } = {})
       return { status: "reviewed", issues, scores, strengths: [], summary: "Checked." };
     }
     if (name.startsWith("synthesis-")) {
+      const attempt = calls.filter(call => call === name).length;
+      if (fault === "synthesis-recover" && name === "synthesis-one" && attempt === 2) {
+        assert.match(question, /translation units missing id: p00002\.s001/);
+      }
       const issues = Object.values(data.reviews).flatMap(review => review.issues);
       const units = fault === "critical" ? data.candidate : data.candidate.map(({ id }) => ({ id, text: target }));
       return {
-        units: fault === "coverage" ? units.slice(1) : units,
+        units: fault === "coverage" ? units.slice(1)
+          : fault === "synthesis-recover" && attempt === 1 ? units.slice(0, 1)
+          : fault === "synthesis-reordered" ? [...units].reverse() : units,
         decisions: issues.map(({ id }) => ({ issueId: id, action: fault === "critical" ? "reject" : "accept", reason: "source evidence" })),
         notes: [],
       };
@@ -171,6 +177,14 @@ try {
     assert(content.includes(reason), content);
     assert(!content.includes(richTarget));
   }
+  // A synthesis may list units in any order, and one incomplete reply is
+  // corrected rather than ending the run.
+  for (const fault of ["synthesis-reordered", "synthesis-recover"]) {
+    const { calls, content } = await run(rich, { language: "Persian", target: richTarget, fault });
+    assert(content.endsWith(`${richTarget}\n\n${richTarget}`), content);
+    assert.equal(calls.filter(name => name === "synthesis-one").length, fault === "synthesis-recover" ? 2 : 1);
+    assert.equal(calls.at(-1), "verify");
+  }
   const filename = "Arabic source.txt";
   await writeFile(join(cwd, filename), "\ufeff" + arabic);
   for (const [input, language, target, expected] of [
@@ -204,10 +218,12 @@ try {
     assert.match(result.content, /translate\*\* failed/);
     assert.deepEqual(result.calls, []);
   }
-  for (const [fault, expected] of [["malformed", /review must have/], ["length", /output limit/], ["coverage", /missing, duplicated/], ["critical", /unresolved critical/], ["term", /mandatory rendering/]]) {
-    const { content } = await run(arabic, { language: "Arabic", target: fault === "term" ? "No term." : en, fault });
+  for (const [fault, expected] of [["malformed", /review must have/], ["length", /output limit/], ["coverage", /translation units missing id/], ["critical", /unresolved critical/], ["term", /mandatory rendering/]]) {
+    const { calls, content } = await run(arabic, { language: "Arabic", target: fault === "term" ? "No term." : en, fault });
     assert.match(content, /translate\*\* failed/);
     assert.match(content, expected);
+    // Every reply that fails validation gets exactly one correction attempt.
+    if (fault === "coverage" || fault === "term") assert.equal(calls.filter(name => name === (fault === "term" ? "verify" : "synthesis-one")).length, 2);
     assert(!content.includes(en));
   }
   console.log("Translation: three directions, glossary alignment and recovery, panels, isolation, verification, failure and delivery passed.");

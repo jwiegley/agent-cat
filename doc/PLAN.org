@@ -3247,6 +3247,24 @@ Shared dependency acat-j79f remains in progress with no frozen schemas. Parent o
 ]
 #+end_src
 
+* DONE [#B] Recover invalid translation stage replies instead of failing the run
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-8teh
+:LABELS:   []
+:ISSUE_TYPE: bug
+:CREATED:  [2026-12-14 Mon 16:42]
+:MODIFIED: [2026-12-14 Mon 16:45]
+:CREATED_BY: johnw
+:FINISHED: [2026-12-14 Mon 16:45]
+:CLOSE_REASON: Units aligned by ID; every model stage gets one validated correction. Regression suite and live Pi run (51/51) passed.
+:SOURCE_REPO: agent-cat
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat
+:ORIGINAL_SIZE: 0
+:END:
+
+A synthesis reply that omitted or reordered units ended the run at step 28. Align units by ID and give every model stage one validated correction attempt.
+
 * DONE [#D] B9 protected HTTP boundary audit follow-ups (WM-024)
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17

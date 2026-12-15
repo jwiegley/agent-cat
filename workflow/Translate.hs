@@ -10,28 +10,23 @@ import Agentic
 stage :: Text -> [Text] -> Party
 stage action args = command ("translate-" <> action) "python3" (["-I", "-X", "utf8", "workflow/translation/stage.py", action] ++ args)
 
+-- The command owns the validated context, so a model proposes and never
+-- replaces it. An invalid proposal gets one fresh attempt with the exact
+-- diagnostic. A second failure ends the run. There is no partial merge or default.
 consult :: Text -> Text -> Workflow Text
 consult name context = do
   request <- ask (text (stage "prompt" [name]) context)
-  proposed <- ask (text (model ("translate-" <> name)) request)
-  ask (text (stage "accept" [name]) (context <> "\n" <> proposed))
-
--- The command owns the validated context. A bad proposal gets one fresh
--- attempt with a precise diagnostic, never a partial merge or a default.
-prepareBrief :: Text -> Workflow Text
-prepareBrief context = do
-  request <- ask (text (stage "prompt" ["brief"]) context)
-  let propose = ask . text (model "translate-brief")
-      validate proposal = ask (text (stage "accept" ["brief"]) (context <> "\n" <> proposal))
+  let propose = ask . text (model ("translate-" <> name))
+      validate proposal = ask (text (stage "accept" [name]) (context <> "\n" <> proposal))
   proposed <- propose request
   assessment <- askRecord ((,) <$> textField "accepted" <*> textField "problem")
-    (stage "assess-brief" []) (context <> "\n" <> proposed)
+    (stage "assess" [name]) (context <> "\n" <> proposed)
   case assessment of
     Just (accepted, "") -> pure accepted
     Just (_, problem) -> do
-      note "Rechecking an invalid translation brief"
-      corrected <- propose (request <> "\n\nThe previous brief failed validation: " <> problem
-        <> "\nReturn the complete corrected brief from the original data.")
+      note ("Requesting a corrected " <> name <> " reply")
+      corrected <- propose (request <> "\n\nThe previous reply failed validation: " <> problem
+        <> "\nReturn the complete corrected reply from the original data.")
       validate corrected
     Nothing -> validate proposed
 
@@ -54,16 +49,15 @@ translate input = do
     Nothing -> pure (Left "Invalid translation document.")
     Just (target, roles, sections) -> do
       note ("Translating into " <> target)
-      let prepare = if target == "English" then prepareBrief else consult "brief"
-      completed <- process prepare roles "" sections
+      completed <- process roles "" sections
       Right <$> ask (text (stage "result" []) (jsonText (sections, completed)))
   where
-    process _ _ _ [] = pure []
-    process prepare roles previous (section : rest) = do
+    process _ _ [] = pure []
+    process roles previous (section : rest) = do
       source <- ask (text (stage "section" []) (section <> "\n" <> previous))
-      brief <- prepare source
+      brief <- consult "brief" source
       strategy <- ask (text (stage "strategy" []) brief)
       draft <- consult "draft" brief
       final <- if strategy == "direct" then pure draft else revise roles "one" draft >>= revise roles "two"
       verified <- consult "verify" final
-      (verified :) <$> process prepare roles verified rest
+      (verified :) <$> process roles verified rest
