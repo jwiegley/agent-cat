@@ -9,6 +9,7 @@ import Agentic
 import Agentic.Engine
 import Agentic.Script (Live (..), interpretProgram)
 import Control.Exception (try)
+import Control.Monad.Trans.Except (ExceptT, runExceptT, throwE)
 import Control.Monad.Trans.State.Strict (State, runState, state)
 import Data.Aeson ((.=), object)
 import qualified Data.Aeson as A
@@ -32,6 +33,15 @@ logical = do
       respond (Send msg) = state (\h -> (jsonText (length h), h ++ [msg]))
       respond _ = error "unexpected live request"
       observe p = runState (interpretProgram p ordinary respond) []
+      interrupt :: Live scope a -> ExceptT Text (State [Text]) a
+      interrupt q@(Send "stop") = lift (respond q) >> throwE "interrupted"
+      interrupt q = lift (respond q)
+      sequenceOfActions = interpretProgram (send "first" >> send "stop" >> send "unreachable")
+        (lift . ordinary) interrupt
+      local = modify (+ (1 :: Int)) >> lift (send "next")
+  check "observe_bind on interruption"
+    (runState (runExceptT sequenceOfActions) [] == (Left "interrupted", ["first", "stop"]))
+  check "lift_run and state_bind" (observe (runStateT local 3) == (("0", 4), ["next"]))
   check "repeated_live" (observe ((,) <$> send "q" <*> send "q") == (("0", "1"), ["q", "q"]))
   let both = old >> old
   check "embed_bind" (observe (embed both) == observe (embed old >> embed old))

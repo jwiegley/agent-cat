@@ -4,6 +4,149 @@ Pi runs workflows from the catalogue compiled into `agent-cat`. Add a Haskell
 module, register it in the catalogue, and build the paired engine and Pi
 extension.
 
+## Work in the current conversation
+
+Use a `Script` to automate what you would otherwise type in Pi. For example,
+these commands submit a prompt, request independent reviews, propose a model
+for the next turn and run a short planning loop, respectively.
+
+```text
+/wf chat Summarize the approach we agreed on above.
+/wf workshop Draft a note explaining the trade-off we just discussed.
+/wf route Compare the two approaches in this conversation.
+/wf goal Identify the cause of the failing test and propose a correction.
+```
+
+`send` submits its argument to the selected model through the current Pi
+session. Pi displays the user message and the assistant response. The script
+receives the final assistant text, without the intermediate tool calls or
+private reasoning. The next turn sees the same conversation. Repeating a
+prompt sends it again. Pi does not receive a second copy as a workflow report.
+
+Use a Pi build with `ExtensionAPI.startTaskTurn`, such as the tested managed
+Pi 1.11.0 build. A missing capability or busy session stops the request rather
+than sending it to a separate agent. Pi expands templates and dispatches
+extension commands. Input hooks see the source as `extension`. A command or
+hook that consumes the input without an assistant reply stops `send`, as do
+an aborted turn, a provider error and an incomplete reply. Do not pass
+untrusted text beginning with a slash directly to `send` when it should be
+quoted as data. The command may run before the script detects a missing reply.
+
+### Write a conversational script
+
+Save the following as `workflow/FollowUp.hs`. Both questions after the first
+turn go to the operator. The script receives the original reply and need not
+paste it back into the conversation.
+
+```haskell
+{-# LANGUAGE OverloadedStrings #-}
+
+module FollowUp (followUp) where
+
+import Agentic
+import Control.Monad (void)
+
+followUp :: Text -> Script ()
+followUp request = do
+  draft <- send request
+  revise <- ask (yesNo ("Revise this reply?\n" <> draft))
+  when revise $ do
+    guidance <- ask (longForm "What should change?")
+    void (send ("Revise the preceding reply as follows:\n" <> guidance))
+```
+
+Add `FollowUp` to `agentic.cabal`, import `FollowUp (followUp)` in
+`workflow/Catalogue.hs` and add this entry to `catalogue`:
+
+```haskell
+ScriptEntry "follow-up" "Revise a reply on request." "request" followUp
+```
+
+Build and launch as described below, then enter `/wf follow-up Draft a note.`
+in Pi. Only a catalogue entry and a Haskell module are required.
+
+`ask (choose title choices)` returns one label. `ask (chooseMany title
+choices)` lets the operator toggle choices and select **Done** to return one
+or more labels in the original order. `yesNo` returns a Boolean and
+`longForm` preserves line breaks. Each form opens a fresh native Pi dialog.
+Cancellation stops the script and does not count as a negative answer. The
+installed `pi-ask-user` exposes a model-only tool rather than a command dialog
+API. The model may still use it during a turn. Scripts need no additional UI
+extension.
+
+### Combine a conversation with isolated agents
+
+Use `embed` to include an ordinary `Workflow` in a script. In `workshop`,
+`send` obtains the draft, then `embed (panelText questions)` asks the selected
+reviewers in one group. The reviewers receive their respective prompts without
+conversation history, project context or tools, as in `translate`. Only the
+material included in each prompt reaches that reviewer. The script asks for
+consent before forwarding the reviews to the conversation.
+
+A model role such as `model "reviewer"` names an independent party. Even
+`model "default"` is a role, not a special spelling for `send`. Ordinary
+questions can share answers until an effect or a live exchange invalidates the
+answer table. Live turns and operator forms never share answers. See
+`workflow/Conversation.hs` for the complete examples.
+
+### Use state and inspect Pi
+
+`SessionT s Script` is the standard strict `StateT` over a script. Supply
+an initial value with `evalStateT` or retain the final state with `runStateT`.
+Use `get`, `put` and `modify` for private state and `lift` for script actions.
+The value of `s` belongs to this invocation. Pi remains authoritative for
+its own state.
+
+```haskell
+countTurn :: Text -> SessionT Int Script Text
+countTurn body = do
+  answer <- lift (send body)
+  modify (+ 1)
+  pure answer
+```
+
+`context` reads the current model, context usage when known and the active
+user and assistant messages as text. This view excludes system instructions,
+reasoning, tool results and images. It is not the exact provider payload.
+`availableModels` reads the current Pi scope. `selectModel` accepts an exact
+`provider/id` in that scope and stops on refusal. The selection persists in
+the session. To exercise `route`, start Pi with `--models` listing eligible
+models in order from economical to capable. The script proposes the last
+model for a request longer than 1,000 characters or a conversation with at
+least six visible messages. Otherwise it proposes the first. It asks before
+switching or sending. With an empty scope it offers the current model only.
+
+`goal` asks for a plan, obtains an independent assessment and lets the
+operator stop or authorize one action. It reviews each result and permits at
+most three actions. These are conversation turns, not limits on the tools a
+model may use within a turn. A request to plan without acting is an instruction,
+not a permission boundary. Unlike `pi-goal-x`, this example does not manage
+persistent goals, track task trees, resume autonomously or certify completion.
+
+### Write a Pi tool in Haskell
+
+Only an executing Pi tool receives authority to invoke other tools. In
+`SessionT s ToolScript`, `availableTools` lists the callable tools and
+`callTool name arguments` returns `ToolReply` with `toolText` and
+`toolDetails`. Pi validates the request and applies its normal permission
+hooks. A blocked or failed call stops the handler. A tool handler cannot use
+`send` to wait on its own parent turn, and a command cannot use `callTool`.
+
+See `workflow/Excerpt.hs` for a handler that calls Pi’s `read` tool. Register
+such a handler in the separate `tools` list in `workflow/Catalogue.hs`. The
+same `Fields` declaration supplies Pi’s parameter schema and the Haskell
+argument projection.
+
+```haskell
+ToolEntry "wf_excerpt" "Read the first five lines of a file through Pi."
+  (textField "path") excerpt
+```
+
+Set `AGENT_CAT_TOOLS=1` when starting Pi to register the tool catalogue.
+By default no Haskell tools are registered. Enabling it exposes every declared
+`ToolEntry` to the model, but no `/wf` command. Load only a trusted build.
+For example, ask the model to use `wf_excerpt` on `HOWTO.md`.
+
 ## Translate a passage or a document
 
 Select a model in Pi and submit the source in the same message as the command.
@@ -81,7 +224,7 @@ The result names the scope, tier, participants, judge, and final round.
 missing SUPER judge, or failed participant stops the consultation. No other
 scope, fallback role, or conversation model supplies a substitute.
 
-The Haskell input is a read-only routing snapshot, not access to the live
+The input to `consult` is a read-only routing snapshot, not access to the live
 session. Once the panel is selected, the workflow is an ordinary dialogue:
 the same snapshot and replies produce the same result and trace. Pi checks
 scope and eligibility again for each request: the requested tier for a
@@ -198,9 +341,30 @@ env -u AGENT_CAT pi --no-extensions -e "$out/ext-pi/src/index.ts"
 
 In Pi, enter `/wf greet Ada` and confirm the prompt. The result is
 `Hello, Ada!`. With no argument to `/wf`, Pi opens the workflow picker.
-The progress panel disappears when the run ends. Only the final report enters
-the conversation. Use `/wf-view` to inspect the steps of the latest run in this
-session, or `/wf-stop` to stop an active run.
+The progress panel disappears when the run ends. Ordinary workflows record
+only their final report in the conversation. Scripts record their live turns
+instead. Use `/wf-view` to inspect the steps of the latest run or `/wf-stop`
+to stop an active workflow. During an exclusive Pi turn use Pi’s normal abort
+control. If a multiline editor remains open, dismiss it in Pi. A late answer
+cannot resume a stopped workflow.
+
+### Check the integration
+
+Run the following from the repository root with `out` and `PI_PACKAGE_DIR`
+set as above. The last check starts the installed Pi CLI in a temporary RPC
+session with the paired extension and a scripted provider. It exercises real
+Pi dialogs, the session transcript, tool permissions, routing, cancellation
+and session replacement without contacting a model service.
+
+```sh
+direnv exec . runghc -Wall -Werror -idsl/src dsl/ci/Authoring.hs
+direnv exec . runghc -Wall -Werror -idsl/src -iengine/src engine/ci/Script.hs
+direnv exec . node ext-pi/ci/script.test.mjs "$out"
+```
+
+[Dialogues in a live Pi session](doc/Pi-session.md) explains the distinction
+between repeatable questions and fresh exchanges, the host assumptions and
+the comparison with the reference extensions.
 
 For an installed Pi configuration, commit the module and both registrations
 together. Update the agent-cat pin in that configuration and rebuild it. The

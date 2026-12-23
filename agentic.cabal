@@ -33,6 +33,7 @@ library
     Agentic.Workflow
     Catalogue
     Consult
+    Conversation
     Excerpt
     Harden
     Hello

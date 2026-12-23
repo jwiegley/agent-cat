@@ -10,3 +10,4 @@ ln -sfn "$PI_PACKAGE_DIR/node_modules/@earendil-works/pi-tui" node_modules/@eare
 ln -sfn "$PI_PACKAGE_DIR/node_modules/@types/node" node_modules/@types/node
 tsc -p .
 node --experimental-transform-types ci/routing.test.mjs
+node --experimental-transform-types ci/live.test.mjs

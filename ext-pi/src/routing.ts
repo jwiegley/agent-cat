@@ -68,9 +68,8 @@ export class RoutedRun {
     });
   }
 
-  /** One document question, without the conversation, skills, project files or tools. */
-  async isolated(step: Step, signal: AbortSignal, changed: (step: Step) => void): Promise<Reply> {
-    const model = this.ctx.model;
+  /** One question without the conversation, skills, project files or tools. */
+  async isolated(step: Step, signal: AbortSignal, changed: (step: Step) => void, model = this.ctx.model): Promise<Reply> {
     if (!model) return { error: "Pi has no model selected" };
     return this.#question(step, signal, changed, `${model.provider}/${model.id}`, () => model);
   }

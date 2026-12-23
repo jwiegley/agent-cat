@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { type Driver, drive } from "./drive.ts";
-import { Host } from "./host.ts";
+import { Host, resolveModel } from "./host.ts";
 import { live, nested } from "./live.ts";
 import { inspector } from "./inspector.ts";
 import { RoutedRun, sessionTiers } from "./routing.ts";
@@ -74,7 +74,11 @@ export default function agentCat(pi: ExtensionAPI): void {
       serve: (step, signal) => {
         if (step.party.kind === "live") return live(pi, ctx, step, signal);
         if (routed.bound) return routed.serve(step, signal, changed);
-        if (document && step.party.kind === "model") return routed.isolated(step, signal, changed);
+        // In a script the conversational agent owns tools. Reviewers receive
+        // only the question, as in a document workflow.
+        if ((script || document) && step.party.kind === "model") {
+          return routed.isolated(step, signal, changed, script ? resolveModel(ctx, step.model) : ctx.model);
+        }
         return host.serve(step, signal);
       },
       onChange: changed,

@@ -7,6 +7,7 @@ import Agentic (Fields, Script, Text, ToolScript, Workflow, send, textField)
 import Control.Monad (void)
 import Agentic.Routing (Panel)
 import Consult (consult)
+import Conversation (goal, route, workshop)
 import Excerpt (excerpt)
 import Harden (harden)
 import Hello (hello)
@@ -54,6 +55,9 @@ tools = [ToolEntry "wf_excerpt" "Read the first five lines of a file through Pi.
 catalogue :: [Entry]
 catalogue =
   [ ScriptEntry "chat" "Submit a prompt to this conversation." "prompt" (void . send),
+    ScriptEntry "workshop" "Review a live reply independently and revise it." "request" workshop,
+    ScriptEntry "route" "Propose a scoped model based on the conversation." "request" route,
+    ScriptEntry "goal" "Plan, review and authorize up to three actions." "objective" goal,
     Entry "hello" "Name a subject, greet it, and say the greeting." "" (const hello),
     Entry "harden" "Draft a patch, review it by a panel of three, and apply it on consent." "what the patch must do" harden,
     Entry "review" "Review the uncommitted change, and save the report on consent." "what to attend to (optional)" review,

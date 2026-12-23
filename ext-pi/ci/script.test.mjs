@@ -36,6 +36,10 @@ async function until(test, dialogs = []) {
       if (event.type === "extension_ui_request" && ["select", "editor"].includes(event.method)) {
         const answer = dialogs.shift();
         assert.ok(answer !== undefined, `unexpected question: ${event.title}`);
+        if (typeof answer === "function") {
+          answer(event);
+          continue;
+        }
         const value = typeof answer === "number" ? event.options[answer] : answer;
         assert.notEqual(value, undefined);
         send({ type: "extension_ui_response", id: event.id, ...(value === null ? { cancelled: true } : { value }) });
@@ -80,9 +84,61 @@ try {
       assert.doesNotMatch(text(result), /sixth/);
     }
   }
+  const turns = () => messages.filter((m) => m.role === "user").map(text);
+  const before = turns().length;
+  prompt("/wf route no change");
+  await until(finished, [1]);
+  assert.equal(turns().length, before);
+  prompt("/wf route cancelled");
+  assert.match((await until(failed, [null])).message, /cancelled/);
+  assert.equal(turns().length, before);
+  prompt("/wf route change model");
+  await until(finished, [0]);
+  assert.equal(text(messages.at(-1)), `two:${before + 1}:change model`);
+  prompt("/wf workshop first draft");
+  await until(finished, [0, 2, 3, 0, "one line\nanother line"]);
+  assert.equal(turns().length, before + 3, "isolated questions absent from active transcript");
+  const revision = turns().at(-1);
+  assert.ok(revision.includes("one line\nanother line"));
+  for (const topic of ["accuracy", "scope"]) {
+    assert.ok(revision.includes(`two:1:Review this draft for ${topic}`), revision);
+  }
+  assert.ok(revision.includes(`two:${before + 2}:first draft`), "Haskell passed the actual reply to reviewers");
+  prompt("/wf goal stop early");
+  await until(finished, [0]);
+  assert.equal(turns().length, before + 4);
+  prompt("/wf goal use the bound");
+  await until(finished, [1, 1, 1, (dialog) => {
+    assert.deepEqual(dialog.options, ["1. Stop"], "the fourth action cannot be authorized");
+    send({ type: "extension_ui_response", id: dialog.id, value: dialog.options[0] });
+  }]);
+  assert.equal(turns().length, before + 8);
   prompt("/wf chat fail");
   assert.match((await until(failed)).message, /model failed/);
-  console.log("Pi: current conversation, prior history, repeated text, exact responses and failure passed.");
+  prompt("/wf chat consumed");
+  assert.match((await until(failed)).message, /without an assistant reply/);
+  prompt("/wf chat interrupt");
+  await until((e) => e.type === "message_start" && e.message.role === "user");
+  send({ type: "abort" });
+  assert.match((await until(failed)).message, /aborted|without an assistant reply/i);
+  prompt("/wf chat recovered");
+  await until(finished);
+  assert.match(text(messages.at(-1)), /:recovered$/);
+
+  // Replace the session with a native question outstanding. A late approval
+  // must not start a turn in either the retired session or its successor.
+  let stale;
+  prompt("/wf route obsolete");
+  await until((e) => e.command === "new_session", [(dialog) => {
+    stale = dialog;
+    send({ type: "new_session" });
+  }]);
+  send({ type: "extension_ui_response", id: stale.id, value: stale.options[0] });
+  prompt("/wf chat replacement");
+  await until(finished);
+  assert.match(text(messages.at(-1)), /:1:replacement$/);
+  assert.ok(!turns().includes("obsolete"));
+  console.log("Pi: transcript, dialogs, routing, checked tools, isolated reviews, goal bounds, failure, abort and replacement passed.");
 } finally {
   child.stdin.end();
   if (child.exitCode === null && child.signalCode === null) {

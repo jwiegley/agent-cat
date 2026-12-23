@@ -165,7 +165,8 @@ unfinished state change. Equality is pointwise equality of observations.
 Only the driver interprets requests as I/O.
 
 Write `E ρ p h` for the observation of `p` and `ω` for the ordinary world
-selected by the live prefix of `h`. The following are proof obligations.
+selected by the live prefix of `h`. The following equations are proved in
+`model/Agentic/Core/Script.lean`.
 
 | Law | Equation | Consequence |
 | --- | --- | --- |
@@ -186,9 +187,28 @@ that an arbitrary Haskell computation terminates or that every Pi session
 is a fixed world. The existing annotated executor still governs ordinary
 requests. Its fixed-world conclusions retain their original hypotheses.
 
+The following footprints come from Lean 4.30.0 with `#print axioms`.
+No existing theorem needs a new hypothesis.
+
+| Law | Theorem in `Agentic.Core.Script` | Axioms |
+| --- | --- | --- |
+| D1 | `observe_embed` | None |
+| D2 | `embed_pure`, `embed_bind` | `propext`, `Quot.sound` |
+| D2 | `live_append_trace` | `propext` |
+| D3 | `observe_exchange`, `repeated_live` | None |
+| D4 | `observe_bind` | None |
+| D5 | `lift_run` | `propext` |
+| D5 | `state_bind` | None |
+
+The witness `repeated_live` asks the same unit request twice. A respondent
+that returns the length of the preceding history yields `(0, 1)`. The
+Haskell test in `engine/ci/Script.hs` compares the corresponding logical
+observations with a scripted respondent and separately checks physical
+requests against the answer table.
+
 ### Authoring surface
 
-The following signatures and examples describe the proposed surface. A
+The following examples illustrate the authoring surface. A
 workflow author imports `Agentic`. The default model is a conversation
 operation, not a role whose name the host must recognize. `prompt` remains
 the existing quasiquoter. Ordinary `ask (text (model name) body)` retains
@@ -235,8 +255,8 @@ route body = do
   lift (send body)
 ```
 
-The routing example must go beyond this interface sketch and make a choice
-from the live context. A refused selection must prevent accidental dispatch
+The routing example in `workflow/Conversation.hs` uses the live context to
+propose a target before requesting consent. A refused selection must prevent accidental dispatch
 on the previous model. A successful selection is a real Pi session change,
 not an implicit dynamic scope or a promise to restore a stale selection.
 
@@ -244,8 +264,8 @@ not an implicit dynamic scope or a promise to restore a stale selection.
 
 A pure function on histories can evaluate a supplied respondent, but cannot
 by itself suspend to obtain the next reply from Pi. A second workflow
-interpreter would also have to duplicate
-`Asks`, rendering, identity and batching. Instead, represent a script by
+interpreter would also have to duplicate `Asks`, rendering, identity and
+batching. Instead, represent a script by
 composition of two kinds of actions: an embedded `Workflow` and an indexed
 live operation. An interpreter supplies the two interpretations and uses
 ordinary monadic composition. The mathematical interpretation is D1 and D3.
@@ -309,6 +329,20 @@ The examples add no ledger, visual toolkit, external RPC or plugin system.
    review never succeeds. Compare those observations with the reference,
    not with its display or persistence mechanisms. A scripted provider
    tests Pi integration but cannot establish real provider behavior.
+
+The integration test in `ext-pi/ci/script.test.mjs` starts the installed
+Pi CLI with the paired engine and extension and a deterministic provider.
+Its RPC client answers Pi’s native dialog requests and examines the actual
+session messages and tool events. It does not test terminal rendering or a
+remote model. The following comparison records the scope of the goal example.
+
+| Reference capability | Observation in the Haskell example |
+| --- | --- |
+| Plan and authorize | A plan reaches the current conversation. The operator can stop after the first isolated review, before any requested action. |
+| Progress and review | Each authorized action returns a new report. A separate reviewer receives that report and the objective, not the session or tools. |
+| Continuation allowance | Private state counts down from three. The fourth review permits no further action. There is no automatic scheduling. |
+| Completion | Stopping ends this invocation. It does not assert that a task tree, verification contract or independent audit has passed. |
+| Persistent management and presentation | Goal pools, recovery, budgets, dashboards, settings and external integrations are outside the example. No reference extension is replaced. |
 
 These checks distinguish a failure of the equations from a failure of the
 host to realize them. Passing the latter checks on selected examples is not

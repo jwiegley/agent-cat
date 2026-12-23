@@ -10045,6 +10045,38 @@ Non-blocking findings of fess audit fess/pc-PC31-r1.md (2026-10-01) on subtask P
 ]
 #+end_src
 
+* DONE [#C] Exercise live conversation, isolated review and bounded revision from Pi
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-jf55
+:LABELS:   []
+:ISSUE_TYPE: task
+:CREATED:  [2026-12-23 Wed 10:59]
+:MODIFIED: [2026-12-23 Wed 11:56]
+:CREATED_BY: johnw
+:FINISHED: [2026-12-23 Wed 11:56]
+:CLOSE_REASON: Implemented workshop, route, goal and documented session and tool authoring. Pi 1.11.0 RPC exercised real turns, form responses, context, nested tool permission checks, isolation, stop and bound, abort, provider failure and replacement using a scripted provider. No external model used. Both HOWTO modules compiled. Nix build, Haskell, extension, translation and Lean builds (894 and 1740 jobs) passed. Tier 1: 58 byte-identical cases.
+:SOURCE_REPO: feature-agent-dsl
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-dsl
+:ORIGINAL_SIZE: 0
+:END:
+
+Add mixed review, routing and bounded goal scripts and verify them with the paired Pi host. Document the author interface, limitations and scope relative to pi-goal-x.
+
+** Comments
+
+#+begin_src json
+[
+  {
+    "id": 831,
+    "issue_id": "acat-jf55",
+    "author": "johnw",
+    "text": "Refocus 2026-12-23 19:51 UTC (first recorded check overdue), next by 20:51 UTC. Operator chose mixed workflows and bounded goal loop, not goal parity or visual features. Real Pi RPC with scripted provider approved. Finish interruption checks, guide and gates.",
+    "created_at": "2026-12-23T19:51:54Z"
+  }
+]
+#+end_src
+
 * DONE [#C] Use the /wf namespace for every Pi extension command
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17
