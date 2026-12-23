@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { type Driver, drive } from "./drive.ts";
 import { Host } from "./host.ts";
+import { live } from "./live.ts";
 import { inspector } from "./inspector.ts";
 import { RoutedRun, sessionTiers } from "./routing.ts";
 import type { Run } from "./run.ts";
@@ -19,6 +20,7 @@ interface Entry {
   argument: string;
   multiline?: boolean;
   document?: boolean;
+  script?: boolean;
 }
 
 // Resolve the engine beside the installed extension to use the paired build.
@@ -26,6 +28,7 @@ interface Entry {
 const ENGINE = process.env.AGENT_CAT ?? join(dirname(fileURLToPath(import.meta.url)), "..", "..", "bin", "agent-cat");
 
 export default function agentCat(pi: ExtensionAPI): void {
+  let epoch = 0;
   let driver: Driver | undefined;
   let latest: Run | undefined;
   let redrawInspector: (() => void) | undefined;
@@ -39,7 +42,8 @@ export default function agentCat(pi: ExtensionAPI): void {
   });
 
   const start = async (ctx: ExtensionContext, entry: Entry, argument: string) => {
-    const { name, document } = entry;
+    const owner = epoch;
+    const { name, document, script } = entry;
     if (driver) return ctx.ui.notify(`The workflow ${driver.run.name} is still running. /wf-stop stops it.`, "warning");
     const changed = (): void => {
       // A late stream or child-close callback must not repaint a newer run.
@@ -65,9 +69,10 @@ export default function agentCat(pi: ExtensionAPI): void {
       name,
       argument,
       cwd: ctx.cwd,
-      document,
+      stdinArgument: document || script,
       routing: (tier) => routed.bind(tier),
       serve: (step, signal) => {
+        if (step.party.kind === "live") return live(pi, ctx, step, signal);
         if (routed.bound) return routed.serve(step, signal, changed);
         if (document && step.party.kind === "model") return routed.isolated(step, signal, changed);
         return host.serve(step, signal);
@@ -79,7 +84,12 @@ export default function agentCat(pi: ExtensionAPI): void {
     const timer = setInterval(changed, 250);
     changed();
     const run = await started.finished;
-    // Only the final report enters the conversation. Step details stay in /wf-view.
+    if (owner !== epoch) return;
+    // Pi already displayed script turns. Do not append them again as reports.
+    if (script) {
+      if (run.state === "failed") ctx.ui.notify(run.error ?? "Script failed.", "error");
+      return;
+    }
     pi.sendMessage({ customType: "agent-cat-result", content: report(run), display: true }, { triggerTurn: false });
   };
 
@@ -92,6 +102,7 @@ export default function agentCat(pi: ExtensionAPI): void {
       return items.length ? items : null;
     },
     handler: async (args, ctx) => {
+      const owner = epoch;
       let entries: Entry[];
       try {
         entries = await catalogue();
@@ -115,6 +126,7 @@ export default function agentCat(pi: ExtensionAPI): void {
         }
       }
       // The command returns at once, so the editor stays free while the run proceeds.
+      if (epoch !== owner) return;
       void start(ctx, entry, argument).catch((error) => ctx.ui.notify(`agent-cat: ${(error as Error).message}`, "error"));
     },
   });
@@ -140,5 +152,11 @@ export default function agentCat(pi: ExtensionAPI): void {
     },
   });
 
-  pi.on("session_shutdown", () => driver?.stop());
+  const retire = () => {
+    epoch++;
+    driver?.stop();
+    latest = undefined;
+  };
+  pi.on("session_shutdown", retire);
+  pi.on("session_tree", retire);
 }

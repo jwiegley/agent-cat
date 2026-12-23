@@ -12433,15 +12433,17 @@ Owner directive 2026-08-12, verbatim core: 'your observation that agent-functor 
 ]
 #+end_src
 
-* TODO [#C] Interpret fresh conversational exchanges and native operator questions
+* DONE [#C] Interpret fresh conversational exchanges and native operator questions
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17
 :ID:       acat-oas4
 :LABELS:   []
 :ISSUE_TYPE: feature
 :CREATED:  [2026-12-23 Wed 10:50]
-:MODIFIED: [2026-12-23 Wed 10:50]
+:MODIFIED: [2026-12-23 Wed 10:55]
 :CREATED_BY: johnw
+:FINISHED: [2026-12-23 Wed 10:55]
+:CLOSE_REASON: Added Script, send, ask forms, owned turns, lifecycle cancellation and /wf chat. Authoring, engine, Nix, extension, translation and real Pi RPC with a scripted provider passed. Native dialog interaction will also run in the mixed examples.
 :SOURCE_REPO: feature-agent-dsl
 :SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-dsl
 :ORIGINAL_SIZE: 0

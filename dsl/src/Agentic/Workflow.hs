@@ -2,6 +2,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE TypeFamilies #-}
 
 -- |
 -- Module      : Agentic.Workflow
@@ -47,7 +48,7 @@ module Agentic.Workflow
 
     -- * Workflows
     Workflow (..),
-    ask,
+    Asking (..),
     askRecord,
     askAll,
     askNamed,
@@ -77,6 +78,7 @@ import Control.Monad (ap, liftM)
 import Data.Aeson (Value)
 import Data.Functor.Const (Const (..))
 import Data.Functor.Identity (Identity (..))
+import Data.Kind (Type)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Type.Equality ((:~:) (Refl))
@@ -259,9 +261,15 @@ instance Monad Workflow where
   Ask qs f >>= k = Ask qs (\x -> f x >>= k)
   Note t p >>= k = Note t (p >>= k)
 
--- | Put one question.
-ask :: Question a -> Workflow a
-ask = askAll . one
+-- | A question determines both its answer and the dialogue that can ask it.
+-- Ordinary questions admit sharing. Live forms require a fresh exchange.
+class Asking q where
+  type Dialogue q :: Type -> Type
+  ask :: q a -> Dialogue q a
+
+instance Asking Question where
+  type Dialogue Question = Workflow
+  ask = askAll . one
 
 -- | Project the answer to one structured question. An unreadable wire reply
 -- follows the structured decoder. Projection failure returns 'Nothing'.

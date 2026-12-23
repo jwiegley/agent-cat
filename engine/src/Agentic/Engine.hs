@@ -21,6 +21,7 @@ module Agentic.Engine
     Failure (..),
     runWith,
     runWithPanel,
+    runProgram,
     stdioHost,
     render,
     answerSpec,
@@ -35,6 +36,7 @@ where
 import Agentic.Answer
 import Agentic.Routing (Panel, Tier, panelTiers, tierName)
 import Agentic.Schema (decodeJson, jsonText, renderSchema, schemaJson)
+import Agentic.Script (Form (..), Live (..), Program, embed, interpretProgram)
 import Agentic.Workflow
 import Control.Exception (Exception, throwIO)
 import Control.Monad (forM, forM_, unless)
@@ -42,10 +44,12 @@ import Data.Aeson (Value (..), (.=))
 import qualified Data.Aeson as A
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson.Types (Parser, parseEither)
 import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy as BL
 import Data.Functor.Const (Const (..))
 import Data.IORef
+import Data.List (nub, (!?))
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
@@ -170,20 +174,41 @@ baseFields i group q =
       _ -> []
 
 event :: Text -> [(K.Key, Value)] -> Value
-event name fields = A.object (("event" .= name) : fields)
+event name pairs = A.object (("event" .= name) : pairs)
 
 -- | Run a workflow against a host. It returns the answer, or throws a
 -- 'Failure' when the host fails or a reply stays unreadable.
 runWith :: Host -> Workflow a -> IO a
-runWith = interpret M.empty
+runWith host = runProgram host . embed
 
 -- | Run the same dialogue, identifying the tier of each physical request by
 -- its assignment rather than every tier in which the model happens to occur.
 runWithPanel :: Panel -> Host -> Workflow a -> IO a
-runWithPanel p = interpret (panelTiers p)
+runWithPanel p host = interpret (panelTiers p) host . embed
 
-interpret :: M.Map (Addressee, Maybe Text) Tier -> Host -> Workflow a -> IO a
-interpret assignments host workflow = do
+-- | D3. The data sent with a live request and the projection of its answer.
+-- Choices travel by index. A label is not an identifier.
+liveSpec :: Live scope a -> (Text, Text, Value, Value -> Parser a)
+liveSpec = \case
+  Send body -> ("send", body, Null, A.parseJSON)
+  QuestionForm form -> case form of
+    YesNo title -> ("yesNo", title, Null, A.parseJSON)
+    LongForm title -> ("longForm", title, Null, A.parseJSON)
+    Choose title xs -> ("choose", title, A.toJSON xs, \v -> A.parseJSON v >>= choice xs)
+    ChooseMany title xs -> ("chooseMany", title, A.toJSON xs, \v -> do
+      indices <- A.parseJSON v
+      unless (not (null indices) && indices == nub indices) (fail "invalid selection")
+      traverse (choice xs) indices)
+  where
+    choice xs i = maybe (fail "invalid choice index") pure (xs !? i)
+
+-- | Live exchanges share the step counter with embedded workflows. They
+-- cannot be batched, answered from the table or retried by the decoder.
+runProgram :: Host -> Program scope a -> IO a
+runProgram = interpret M.empty
+
+interpret :: M.Map (Addressee, Maybe Text) Tier -> Host -> Program scope a -> IO a
+interpret assignments host program = do
   next <- newIORef (1 :: Int)
   table <- newIORef (M.empty :: M.Map Key Ans)
   let go :: Workflow b -> IO b
@@ -207,7 +232,30 @@ interpret assignments host workflow = do
               )
               qs
           go (k x)
-  go workflow
+  interpretProgram program go $ \request -> do
+    i <- atomicModifyIORef' next (\n -> (n + 1, n))
+    writeIORef table M.empty
+    let (code, title, params, project) = liveSpec request
+    emit host (event "ask" ["id" .= i, "group" .= i, "intent" .= ("live" :: Text),
+      "party" .= A.object ["kind" .= ("live" :: Text), "name" .= code],
+      "code" .= code, "prompt" .= title, "params" .= params])
+    reply <- receive host >>= maybe (throwIO (Failure "the host closed during a live exchange")) pure
+    let readAnswer = A.withObject "live reply" $ \o -> do
+          ident <- o A..: "id"
+          unless (ident == i) (fail "mismatched live reply id")
+          err <- o A..:? "error"
+          case err of
+            Just message -> fail message
+            Nothing -> do
+              value <- o A..: "value"
+              result <- project value
+              pure (value, result)
+    (value, a) <- either (throwIO . Failure . T.pack) pure (parseEither readAnswer reply)
+    let display = case value of
+          String s -> s
+          _ -> jsonText value
+    emit host (event "answer" ["id" .= i, "raw" .= display, "value" .= value, "say" .= display])
+    pure a
   where
     questionFields :: Int -> Int -> Question x -> [(K.Key, Value)]
     questionFields i group q = baseFields i group q ++

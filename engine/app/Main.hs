@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | The executable @agent-cat@: list the catalogue, or run one workflow as a
@@ -23,13 +24,12 @@ import System.IO (hPutStrLn, stderr)
 runEntry :: Host -> Entry -> T.Text -> IO T.Text
 runEntry host entry input = case entry of
   Entry {build = workflow} -> runWith host (workflow input)
+  ScriptEntry {script = workflow} -> do
+    source <- readArgument host input
+    runProgram host (workflow source)
+    pure ""
   DocumentEntry {buildDocument = workflow} -> do
-    -- Keep pasted documents out of process listings and avoid argv size limits.
-    source <- if T.null input
-      then receive host >>= \reply -> case reply of
-        Just (A.String body) -> pure body
-        _ -> throwIO (Failure "Pi supplied no document.")
-      else pure input
+    source <- readArgument host input
     runWith host (workflow source) >>= either (throwIO . Failure) pure
   TierEntry {buildForPanel = workflow} -> do
     let (tier, question) = tierQuestion input
@@ -47,12 +47,21 @@ runEntry host entry input = case entry of
     panel <- require (selectPanel tier routing)
     runWithPanel panel host (workflow panel question) >>= require
 
+-- Keep documents and script input out of process listings.
+readArgument :: Host -> T.Text -> IO T.Text
+readArgument host input
+  | not (T.null input) = pure input
+  | otherwise = receive host >>= \case
+      Just (A.String body) -> pure body
+      _ -> throwIO (Failure "Pi supplied no workflow input.")
+
 main :: IO ()
 main = do
   args <- getArgs
   case args of
     ["list"] ->
       BL.putStrLn (A.encode [object (["name" .= name e, "summary" .= summary e, "argument" .= argument e] ++ case e of
+        ScriptEntry {} -> ["multiline" .= True, "script" .= True]
         DocumentEntry {} -> ["multiline" .= True, "document" .= True]
         TierEntry {} -> ["multiline" .= True]
         Entry {} -> []) | e <- catalogue])

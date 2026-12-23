@@ -22,6 +22,7 @@ library
   import:          settings
   build-depends:   string-interpolate
   hs-source-dirs:  dsl/src engine/src workflow
+  other-modules:    Agentic.Script
   exposed-modules:
     Agentic
     Agentic.Answer

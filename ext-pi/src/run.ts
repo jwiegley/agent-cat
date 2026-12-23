@@ -2,7 +2,7 @@
 // The fold is independent of Pi.
 
 export interface Party {
-  kind: "model" | "tool" | "person" | "command";
+  kind: "model" | "tool" | "person" | "command" | "live";
   name: string;
   argv?: string[];
 }
@@ -24,6 +24,7 @@ export interface Step {
   prompt: string;
   send: string;
   schema?: unknown;
+  params?: unknown;
   state: StepState;
   /** The reply as the host gave it. */
   raw?: string;
@@ -87,6 +88,7 @@ function stepOf(event: EngineEvent, state: StepState, now: number): Step {
     prompt: event.prompt as string,
     send: (event.send as string) ?? (event.prompt as string),
     schema: event.schema,
+    params: event.params,
     state,
     unreadable: [],
     stream: "",

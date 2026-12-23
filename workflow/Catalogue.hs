@@ -3,7 +3,8 @@
 -- | The workflows that the engine can run.
 module Catalogue (Entry (..), catalogue) where
 
-import Agentic (Text, Workflow)
+import Agentic (Script, Text, Workflow, send)
+import Control.Monad (void)
 import Agentic.Routing (Panel)
 import Consult (consult)
 import Harden (harden)
@@ -22,6 +23,12 @@ data Entry
         argument :: Text,
         build :: Text -> Workflow Text
       }
+  | ScriptEntry
+      { name :: Text,
+        summary :: Text,
+        argument :: Text,
+        script :: Text -> Script ()
+      }
   | DocumentEntry
       { name :: Text,
         summary :: Text,
@@ -37,7 +44,8 @@ data Entry
 
 catalogue :: [Entry]
 catalogue =
-  [ Entry "hello" "Name a subject, greet it, and say the greeting." "" (const hello),
+  [ ScriptEntry "chat" "Submit a prompt to this conversation." "prompt" (void . send),
+    Entry "hello" "Name a subject, greet it, and say the greeting." "" (const hello),
     Entry "harden" "Draft a patch, review it by a panel of three, and apply it on consent." "what the patch must do" harden,
     Entry "review" "Review the uncommitted change, and save the report on consent." "what to attend to (optional)" review,
     DocumentEntry "translate" "Translate English into Persian, or Persian and Arabic into English." "text or filename" translate,
