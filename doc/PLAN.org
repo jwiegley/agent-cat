@@ -12433,6 +12433,22 @@ Owner directive 2026-08-12, verbatim core: 'your observation that agent-functor 
 ]
 #+end_src
 
+* TODO [#C] Interpret fresh conversational exchanges and native operator questions
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-oas4
+:LABELS:   []
+:ISSUE_TYPE: feature
+:CREATED:  [2026-12-23 Wed 10:50]
+:MODIFIED: [2026-12-23 Wed 10:50]
+:CREATED_BY: johnw
+:SOURCE_REPO: feature-agent-dsl
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-dsl
+:ORIGINAL_SIZE: 0
+:END:
+
+Compose Script with ordinary Workflow, keep a single interpreter, use owned Pi turns and native dialogs, and verify live semantics, protocol and failure modes.
+
 * DONE [#D] Weighted convolution fold: the n-ary panel bridge
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17
@@ -16904,6 +16920,24 @@ Wanted:
 5. `ext-pi/README.md` documents the behaviour and the command; the bare `/wf-help` table lists it.
 
 Not in scope: the model-facing `agent_cat_workflow` tool (a local `result` action would put result bytes in the transcript; service mode's `manager-result` deliberately saves to a path instead), and a `--scratch` for `/wf` runs.
+
+* DONE [#C] Prove the live dialogue embedding and interaction laws
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-pxlz
+:LABELS:   []
+:ISSUE_TYPE: task
+:CREATED:  [2026-12-23 Wed 10:46]
+:MODIFIED: [2026-12-23 Wed 10:50]
+:CREATED_BY: johnw
+:FINISHED: [2026-12-23 Wed 10:50]
+:CLOSE_REASON: D1–D5 proved in Agentic.Core.Script. Targeted Lake build passed. Only propext and Quot.sound occur in the axiom footprints. Full model and corpus gates tracked under final verification.
+:SOURCE_REPO: feature-agent-dsl
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-dsl
+:ORIGINAL_SIZE: 0
+:END:
+
+Prove D1 through D5 in doc/Pi-session.md, preserving the fixed-world model. Include a repeated live request with distinct replies and inspect axiom footprints.
 
 * DONE [#D] Address fess findings of C3 manager-log pruning
 :PROPERTIES:

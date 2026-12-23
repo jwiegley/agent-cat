@@ -24,6 +24,9 @@ import Agentic.Core.World
 -- the meaning, `under σ` as a monoid action, and the Forcing Lemma — proved on
 -- the repeat-free fragment and *refuted* in general (`Dlg.not_forcing`).
 import Agentic.Core.Dlg
+-- Live exchanges extend a dialogue by composition. The embedding preserves
+-- its answer and trace and is a monad morphism at every causal respondent.
+import Agentic.Core.Script
 -- Plans, Stage 2: the representation. Contexts as lists of codes, environments
 -- as their products, variables as de Bruijn membership proofs, and the five
 -- term formers — `ret`, `askC`, `ask`, `case`, `dyn` — of a first-order,
