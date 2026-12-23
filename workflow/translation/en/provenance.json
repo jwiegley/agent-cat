@@ -12,12 +12,13 @@
     "Remove incorrect calibration counts and commentary about absent quoted words.",
     "Correct the Hidden Words 3 calibration's Arabic source and commentary against the cited published text; preserve the quoted English.",
     "Make concision subordinate to coverage and defect-driven revision.",
+    "Limit the first-instinct rule to drafting; let later stages change the draft only for a concrete defect.",
     "Limit calibration examples to their quoted source rather than waiving additional supplied content.",
     "Give the fidelity reviewer a separately produced source-hidden back-translation.",
     "Use workflow-owned structured response contracts instead of interpolated skill placeholders."
   ],
   "assets": {
-    "register.md": "d4ca0872b8205f2dff8e7d85c2a619fd504693b15d8d93a8fdba37ae35d13bce",
+    "register.md": "ece1168f1b3d66b5689c58f2be389ade92bf79f6aac708e97bd69e2c3c03585d",
     "reviewers.json": "ceabb1941ff1def1834a5a3db11aed22f77c64d0e594fd0dfb4381080af5e447",
     "glossary.csv": "8eab769223267b8b8cded5ba62f7a4250dfcf25d94d35cffd7e360354b3e9523"
   }
