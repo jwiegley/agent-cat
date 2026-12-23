@@ -20,7 +20,7 @@ common settings
 
 library
   import:          settings
-  build-depends:   string-interpolate
+  build-depends:   string-interpolate, transformers
   hs-source-dirs:  dsl/src engine/src workflow
   other-modules:    Agentic.Script
   exposed-modules:
@@ -33,6 +33,7 @@ library
     Agentic.Workflow
     Catalogue
     Consult
+    Excerpt
     Harden
     Hello
     Review

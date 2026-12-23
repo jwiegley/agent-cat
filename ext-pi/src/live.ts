@@ -1,6 +1,6 @@
 // A live exchange belongs to this Pi session. It is never an isolated agent
 // request and never receives the structured-answer instructions.
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import type { Reply } from "./drive.ts";
 import type { Step } from "./run.ts";
 
@@ -68,8 +68,52 @@ async function question(ctx: ExtensionContext, step: Step, signal: AbortSignal):
   }
 }
 
+// A callback has only its parent's callable tools. Pi supplies validation,
+// tool_call and tool_result hooks and the nested call identity.
+export async function nested(ctx: ExtensionToolContext, step: Step, signal: AbortSignal): Promise<Reply> {
+  signal.throwIfAborted();
+  if (step.party.kind !== "live") throw new Error("A tool callback cannot run ordinary workflow actions.");
+  if (step.code === "tools") return { value: ctx.tools.map((tool) => tool.name) };
+  const input = step.params;
+  if (step.code !== "callTool" || !input || typeof input !== "object" || !("name" in input) ||
+      typeof input.name !== "string" || !("args" in input)) throw new Error("Invalid nested tool request.");
+  const { result, isError } = await ctx.executeTool(input.name, input.args, { signal });
+  signal.throwIfAborted();
+  if (isError) throw new Error(`Pi blocked or failed the nested call to ${input.name}.`);
+  const text = result.content.filter((part) => part.type === "text").map((part) => part.text).join("\n");
+  return { value: { text, details: result.details ?? null } };
+}
+
 export async function live(pi: ExtensionAPI, ctx: ExtensionContext, step: Step, signal: AbortSignal): Promise<Reply> {
   signal.throwIfAborted();
-  const value = step.code === "send" ? await send(pi, step, signal) : await question(ctx, step, signal);
-  return { value };
+  const ref = (model: NonNullable<ExtensionContext["model"]>) => `${model.provider}/${model.id}`;
+  switch (step.code) {
+    case "send":
+      return { value: await send(pi, step, signal) };
+    case "context": {
+      const usage = ctx.getContextUsage();
+      const messages = ctx.sessionManager.getActiveContextEntries().flatMap((entry) => {
+        if (entry.type !== "message") return [];
+        const { role } = entry.message;
+        if (role !== "user" && role !== "assistant") return [];
+        const { content } = entry.message;
+        const text = typeof content === "string" ? content :
+          content.filter((part) => part.type === "text").map((part) => part.text).join("");
+        return [{ role, text }];
+      });
+      return { value: { model: ctx.model ? ref(ctx.model) : null, tokens: usage?.tokens ?? null,
+        window: usage?.contextWindow ?? null, messages } };
+    }
+    case "models":
+      return { value: ctx.scopedModels.map(({ model }) => ref(model)) };
+    case "selectModel": {
+      const target = ctx.scopedModels.find(({ model }) => ref(model) === step.params);
+      if (!target || !ctx.isIdle() || ctx.hasPendingMessages()) throw new Error("Model out of scope or session busy.");
+      if (!(await pi.setModel(target.model))) throw new Error("Pi refused the model change.");
+      signal.throwIfAborted();
+      return { value: ctx.model ? ref(ctx.model) : null };
+    }
+    default:
+      return { value: await question(ctx, step, signal) };
+  }
 }

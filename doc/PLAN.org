@@ -30074,6 +30074,24 @@ Retain the full Haskell DSL and Lean conformance artifacts. Retire runtime tests
 ]
 #+end_src
 
+* DONE [#C] Expose live Pi state and checked nested tools to Haskell workflows
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-zxma
+:LABELS:   []
+:ISSUE_TYPE: feature
+:CREATED:  [2026-12-23 Wed 10:55]
+:MODIFIED: [2026-12-23 Wed 10:59]
+:CREATED_BY: johnw
+:FINISHED: [2026-12-23 Wed 10:59]
+:CLOSE_REASON: StateT over Script and ToolScript, typed context, scoped model selection, opt-in typed Haskell tools. Real Pi RPC ran a nested read and a denied read via wf_excerpt. Paired Nix build, extension and Haskell checks passed.
+:SOURCE_REPO: feature-agent-dsl
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-dsl
+:ORIGINAL_SIZE: 0
+:END:
+
+Add a StateT-based session API for context, scope-aware model selection and tool-scoped execution. Keep tool handlers distinct from operator commands.
+
 * DONE [#C] Flatten workflow package sources
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17

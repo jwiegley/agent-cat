@@ -15,6 +15,10 @@ module Agentic
     choose,
     chooseMany,
     longForm,
+    SessionT,
+    runStateT, evalStateT, get, put, modify, lift,
+    Context (..), Message (..), context, availableModels, selectModel,
+    ToolScript, ToolReply (..), availableTools, callTool,
     Text,
     Value,
     when,
@@ -28,7 +32,9 @@ import Agentic.Answer
 import Agentic.Prompt
 import Agentic.Routing
 import Agentic.Schema
-import Agentic.Script (Form, Script, choose, chooseMany, embed, longForm, send, yesNo)
+import Agentic.Script
+import Control.Monad.Trans.Class (lift)
+import Control.Monad.Trans.State.Strict (evalStateT, get, modify, put, runStateT)
 import Agentic.Workflow
 import Control.Monad (forM, forM_, unless, when)
 import Data.Aeson (Value)

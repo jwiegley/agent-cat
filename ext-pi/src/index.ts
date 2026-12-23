@@ -1,14 +1,14 @@
 // The agent-cat extension for Pi. It starts the workflow engine, serves the
 // questions of a run, and shows every step of the run.
 
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { type Driver, drive } from "./drive.ts";
 import { Host } from "./host.ts";
-import { live } from "./live.ts";
+import { live, nested } from "./live.ts";
 import { inspector } from "./inspector.ts";
 import { RoutedRun, sessionTiers } from "./routing.ts";
 import type { Run } from "./run.ts";
@@ -152,8 +152,40 @@ export default function agentCat(pi: ExtensionAPI): void {
     },
   });
 
+  // Registration is opt-in. No /wf command becomes callable by the model.
+  const callbacks = new Set<Driver>();
+  if (process.env.AGENT_CAT_TOOLS === "1") {
+    type Decl = Pick<Parameters<ExtensionAPI["registerTool"]>[0], "name" | "description" | "parameters">;
+    const tools: Decl[] = JSON.parse(execFileSync(ENGINE, ["tools"], { encoding: "utf8" }));
+    for (const { name, description, parameters } of tools) {
+      pi.registerTool({
+        name, description, parameters, label: name, exposure: "model-only", reachesTools: () => "all",
+        async execute(_callId, params, signal, _update, ctx) {
+          signal?.throwIfAborted();
+          const callback = drive({
+            engine: ENGINE, cwd: ctx.cwd, name, argument: "", toolInput: params,
+            serve: (step, abort) => nested(ctx, step, abort),
+            onChange() {},
+          });
+          callbacks.add(callback);
+          signal?.addEventListener("abort", callback.stop, { once: true });
+          try {
+            const run = await callback.finished;
+            signal?.throwIfAborted();
+            if (run.state !== "done") throw new Error(run.error ?? "Tool handler stopped.");
+            return { content: [{ type: "text", text: run.result ?? "" }], details: {} };
+          } finally {
+            callbacks.delete(callback);
+            signal?.removeEventListener("abort", callback.stop);
+          }
+        },
+      });
+    }
+  }
+
   const retire = () => {
     epoch++;
+    for (const callback of callbacks) callback.stop();
     driver?.stop();
     latest = undefined;
   };

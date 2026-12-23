@@ -6,6 +6,7 @@
 module Main (main) where
 
 import Agentic.Engine
+import Agentic.Schema (conforms, project, schemaJson, schemaOf)
 import Agentic.Routing
 import Catalogue
 import Control.Exception (SomeException, displayException, fromException, throwIO, try)
@@ -55,10 +56,37 @@ readArgument host input
       Just (A.String body) -> pure body
       _ -> throwIO (Failure "Pi supplied no workflow input.")
 
+-- Tool inputs come from Pi rather than the operator command line.
+runTool :: Host -> ToolEntry -> IO T.Text
+runTool host (ToolEntry _ _ fields handler) = do
+  input <- receive host
+  case input of
+    Just v | conforms (schemaOf fields) v, Just args <- project fields v -> runProgram host (handler args)
+    _ -> throwIO (Failure "Invalid tool arguments.")
+
+execute :: (Host -> IO T.Text) -> IO ()
+execute action = do
+  host <- stdioHost
+  result <- try (action host)
+  case result of
+    Right r -> emit host (object ["event" .= ("done" :: T.Text), "result" .= r])
+    Left err -> do
+      let message = case fromException err of
+            Just (Failure m) -> m
+            Nothing -> T.pack (displayException (err :: SomeException))
+      emit host (object ["event" .= ("failed" :: T.Text), "error" .= message])
+      exitFailure
+
 main :: IO ()
 main = do
   args <- getArgs
   case args of
+    ["tools"] -> BL.putStrLn (A.encode
+      [object ["name" .= n, "description" .= d, "parameters" .= schemaJson (schemaOf fs)]
+        | ToolEntry n d fs _ <- tools])
+    ["tool", n] -> case find (\(ToolEntry k _ _ _) -> k == T.pack n) tools of
+      Nothing -> hPutStrLn stderr "agent-cat: no such tool" >> exitFailure
+      Just t -> execute (\host -> runTool host t)
     ["list"] ->
       BL.putStrLn (A.encode [object (["name" .= name e, "summary" .= summary e, "argument" .= argument e] ++ case e of
         ScriptEntry {} -> ["multiline" .= True, "script" .= True]
@@ -67,15 +95,5 @@ main = do
         Entry {} -> []) | e <- catalogue])
     ("run" : n : rest) -> case find ((== T.pack n) . name) catalogue of
       Nothing -> hPutStrLn stderr ("agent-cat: no workflow named " ++ n) >> exitFailure
-      Just e -> do
-        host <- stdioHost
-        result <- try (runEntry host e (T.pack (unwords rest)))
-        case result of
-          Right r -> emit host (object ["event" .= ("done" :: T.Text), "result" .= r])
-          Left err -> do
-            let message = case fromException err of
-                  Just (Failure m) -> m
-                  Nothing -> T.pack (displayException (err :: SomeException))
-            emit host (object ["event" .= ("failed" :: T.Text), "error" .= message])
-            exitFailure
-    _ -> hPutStrLn stderr "usage: agent-cat list | agent-cat run NAME [ARGUMENT]" >> exitFailure
+      Just e -> execute (\host -> runEntry host e (T.pack (unwords rest)))
+    _ -> hPutStrLn stderr "usage: agent-cat list | run NAME [ARGUMENT] | tools | tool NAME" >> exitFailure

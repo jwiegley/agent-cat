@@ -36,7 +36,7 @@ where
 import Agentic.Answer
 import Agentic.Routing (Panel, Tier, panelTiers, tierName)
 import Agentic.Schema (decodeJson, jsonText, renderSchema, schemaJson)
-import Agentic.Script (Form (..), Live (..), Program, embed, interpretProgram)
+import Agentic.Script (Context (..), Message (..), ToolReply (..), Form (..), Live (..), Program, embed, interpretProgram)
 import Agentic.Workflow
 import Control.Exception (Exception, throwIO)
 import Control.Monad (forM, forM_, unless)
@@ -191,6 +191,15 @@ runWithPanel p host = interpret (panelTiers p) host . embed
 liveSpec :: Live scope a -> (Text, Text, Value, Value -> Parser a)
 liveSpec = \case
   Send body -> ("send", body, Null, A.parseJSON)
+  Inspect -> ("context", "Inspect conversation", Null, A.withObject "context" $ \o ->
+    Context <$> o A..: "model" <*> o A..: "tokens" <*> o A..: "window"
+      <*> (o A..: "messages" >>= traverse readMessage))
+  Models -> ("models", "Available models", Null, A.parseJSON)
+  SelectModel ref -> ("selectModel", ref, A.String ref, \v ->
+    unless (v == A.String ref) (fail "Pi did not select the requested model"))
+  Tools -> ("tools", "Callable tools", Null, A.parseJSON)
+  CallTool name args -> ("callTool", name, A.object ["name" .= name, "args" .= args],
+    A.withObject "tool result" $ \o -> ToolReply <$> o A..: "text" <*> o A..: "details")
   QuestionForm form -> case form of
     YesNo title -> ("yesNo", title, Null, A.parseJSON)
     LongForm title -> ("longForm", title, Null, A.parseJSON)
@@ -200,6 +209,12 @@ liveSpec = \case
       unless (not (null indices) && indices == nub indices) (fail "invalid selection")
       traverse (choice xs) indices)
   where
+    readMessage = A.withObject "message" $ \o -> do
+      role <- o A..: "role"
+      case role :: Text of
+        "user" -> UserMessage <$> o A..: "text"
+        "assistant" -> AssistantMessage <$> o A..: "text"
+        _ -> fail "unexpected conversation role"
     choice xs i = maybe (fail "invalid choice index") pure (xs !? i)
 
 -- | Live exchanges share the step counter with embedded workflows. They

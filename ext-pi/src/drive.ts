@@ -26,6 +26,8 @@ export interface DriveOptions {
   cwd: string;
   /** Send potentially long or private documents over stdin instead of argv. */
   stdinArgument?: boolean;
+  /** Only tool callbacks run the separate, restricted tool catalogue. */
+  toolInput?: unknown;
   /** Read the scope and tier table for a workflow that requires it. */
   routing?(tier: unknown): unknown;
   /** Answer one question. The signal fires when the run stops. */
@@ -37,7 +39,8 @@ export interface DriveOptions {
 export function drive(options: DriveOptions): Driver {
   const run = newRun(options.name, options.argument, Date.now());
   const abort = new AbortController();
-  const args = ["run", options.name, ...(!options.stdinArgument && options.argument ? [options.argument] : [])];
+  const args = options.toolInput !== undefined ? ["tool", options.name] :
+    ["run", options.name, ...(!options.stdinArgument && options.argument ? [options.argument] : [])];
   const child: ChildProcess = spawn(options.engine, args, { cwd: options.cwd, stdio: ["pipe", "pipe", "pipe"] });
   let errors = "";
   child.stderr!.on("data", (chunk) => (errors = (errors + chunk).slice(-4000)));
@@ -47,7 +50,8 @@ export function drive(options: DriveOptions): Driver {
     if (child.stdin!.writable) child.stdin!.write(`${JSON.stringify(body)}\n`);
   };
 
-  if (options.stdinArgument) send(options.argument);
+  if (options.toolInput !== undefined) send(options.toolInput);
+  else if (options.stdinArgument) send(options.argument);
 
   createInterface({ input: child.stdout! }).on("line", (line) => {
     let event: EngineEvent;

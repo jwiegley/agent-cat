@@ -1,12 +1,13 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | The workflows that the engine can run.
-module Catalogue (Entry (..), catalogue) where
+module Catalogue (Entry (..), catalogue, ToolEntry (..), tools) where
 
-import Agentic (Script, Text, Workflow, send)
+import Agentic (Fields, Script, Text, ToolScript, Workflow, send, textField)
 import Control.Monad (void)
 import Agentic.Routing (Panel)
 import Consult (consult)
+import Excerpt (excerpt)
 import Harden (harden)
 import Hello (hello)
 import Review (review)
@@ -41,6 +42,14 @@ data Entry
         argument :: Text,
         buildForPanel :: Panel -> Text -> Workflow (Either Text Text)
       }
+
+-- | A model-facing tool has its own typed inputs and restricted handler.
+-- No ordinary workflow is reachable as a tool by default.
+data ToolEntry where
+  ToolEntry :: Text -> Text -> Fields a -> (a -> ToolScript Text) -> ToolEntry
+
+tools :: [ToolEntry]
+tools = [ToolEntry "wf_excerpt" "Read the first five lines of a file through Pi." (textField "path") excerpt]
 
 catalogue :: [Entry]
 catalogue =
