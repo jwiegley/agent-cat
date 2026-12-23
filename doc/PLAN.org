@@ -2414,15 +2414,17 @@ Non-blocking findings of fess pg-PG6-r1 (report fess/pg-PG6-r1.md in the private
 
 Also recorded from the implementer limitations: the requeue of stopped preparations applies to every drain shutdown, including closeAdmission with a deadline (test-only callers), and a drain after the supervisor shutdown completed still records a command and receipt and changes nothing.
 
-* DOING [#C] Design the Pi session workflow DSL and map reference behavior
+* DONE [#C] Design the Pi session workflow DSL and map reference behavior
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17
 :ID:       acat-6aox
 :LABELS:   []
 :ISSUE_TYPE: task
 :CREATED:  [2026-12-23 Wed 10:16]
-:MODIFIED: [2026-12-23 Wed 10:16]
+:MODIFIED: [2026-12-23 Wed 10:46]
 :CREATED_BY: johnw
+:FINISHED: [2026-12-23 Wed 10:46]
+:CLOSE_REASON: Compared reference extensions and prior art. Operator chose finite live dialogues by composition, native Pi questions, checked tool callbacks, mixed reviews and a bounded goal loop rather than a goal manager.
 :SOURCE_REPO: agent-cat
 :SOURCE_REPO_PATH: /Users/johnw/src/agent-cat
 :ORIGINAL_SIZE: 0

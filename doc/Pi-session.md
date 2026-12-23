@@ -2,8 +2,8 @@
 
 This note compares candidate meanings for an extension of `agent-cat` at
 `87db3bc`. It distinguishes requirements on an interaction from facilities
-available in a particular Pi build. The candidates are proposals, not changes
-to the Lean specification.
+available in a particular Pi build. The design extends the dialogue by
+composition. It leaves the fixed-world specification intact.
 
 ## The observation that changes
 
@@ -117,8 +117,9 @@ capability check rather than an assumption about all builds of Pi.
 The installed references are `pi-ask-user` 0.17.2 (`index.ts`, `question.ts`),
 `pi-smart-router` 1.5.0-jw.2 (`src/commands.ts`, `src/tier-query.ts`,
 `src/router.ts`) and `pi-goal-x` 0.39.4 (`README.md`, `docs/architecture.md`,
-`docs/host-rpc.md`, `extensions/goal-events.ts`). The following are comparison
-criteria, not results of integration tests.
+`docs/host-rpc.md`, `extensions/goal-events.ts`). The following describes the references, not
+a list of features to reproduce. The examples exercise composition, not
+a replacement for any installed extension.
 
 | Area | Observable behavior |
 | --- | --- |
@@ -133,7 +134,182 @@ criteria, not results of integration tests.
 | Controls | Status, dashboard, expanded tree, shortcuts, settings and recovery expose the same state. The reference also offers host RPC, external modules and configurable presentation. |
 | Durability | The reference uses project goal files, locks, revisions, a ledger and recovery procedures in addition to Pi session entries. Pi entries alone can reconstruct a branch, not a shared project pool. Calling the reference extension over RPC would demonstrate control of that extension, not an implementation in Haskell. |
 
-The tool authority boundary and the scope of goal recovery need explicit
-resolution before implementation. A comparison must name any behavior that
-requires a different Pi API or falls outside the agreed scope. No test of a
-simulated host can settle these questions.
+## Design by composition
+
+A script is a finite dialogue whose next exchange may depend on the replies
+so far. Its meaning is the outcome and history for every causal respondent
+and initial history. The result of handling an extension event also includes
+the new private state on success. This state belongs to the author. It is not
+a copy of Pi that the author can overwrite.
+
+### Observations and equations
+
+Let `I` index live requests and `R i` be the reply type of `i`. A history is
+a list of ordinary `Event` values and live exchanges `(i, Except Stop (R i))`
+in order. A respondent supplies an ordinary world for each live prefix and
+an outcome for each live request given the history so far. The world depends
+only on the live prefix. In particular, appending ordinary events cannot
+change that world. The live respondent may see both kinds of event.
+
+```text
+Script A       ≅ Respondent → History → (Except Stop A, History)
+SessionT S M A ≅ S → M (A × S)
+```
+
+These equations describe observations of generated computations, not a
+license to replace the history. A pure result leaves it unchanged. The
+history in the result includes the supplied prefix. The error is inside the
+pair so that stopping cannot retract an already visible prompt. Private
+state is inside the success result so that stopping does not publish an
+unfinished state change. Equality is pointwise equality of observations.
+Only the driver interprets requests as I/O.
+
+Write `E ρ p h` for the observation of `p` and `ω` for the ordinary world
+selected by the live prefix of `h`. The following are proof obligations.
+
+| Law | Equation | Consequence |
+| --- | --- | --- |
+| D1 | `E ρ (embed p) h = (ok (run ω p), h ++ map old (trace ω p))` | An ordinary dialogue contributes precisely the old answer and trace, including repeated logical questions. |
+| D2 | `embed (pure a) = pure a` and `embed (p >>= k) = embed p >>= (embed ∘ k)` | Splitting an ordinary workflow cannot select another world. A world indexed by the entire history fails this test. |
+| D3 | `E ρ (exchange i) h = (r, h ++ [live i r])` where `r = ρ.reply h i` | Each occurrence is put once. A second identical request can have a different answer. |
+| D4 | If `E ρ p h = (ok a, h′)` then `E ρ (p >>= k) h = E ρ (k a) h′`. If it is `(error e, h′)` then the composite has that same observation. | The continuation sees the actual history or never runs. |
+| D5 | `runStateT (lift p) s = (fun a => (a, s)) <$> p` and `runStateT (p >>= k) s = runStateT p s >>= fun (a,t) => runStateT (k a) t` | Lifting preserves local state. Only the successful continuation supplies the next state. |
+
+The standard `ExceptT` over history state and `StateT` for private state
+supply composition. One can calculate `embed` directly from D1. Substitution
+in D2 leaves `Dlg.run_bind`, `Dlg.trace_bind`, list concatenation and the
+invariance of the live prefix under ordinary events. D3 determines the
+single-request action, and D4 determines how the interpreter threads it.
+There is no exchange law for two live requests. The equations do not imply
+that a provider is deterministic, that cancellation reverses a tool call,
+that an arbitrary Haskell computation terminates or that every Pi session
+is a fixed world. The existing annotated executor still governs ordinary
+requests. Its fixed-world conclusions retain their original hypotheses.
+
+### Authoring surface
+
+The following signatures and examples describe the proposed surface. A
+workflow author imports `Agentic`. The default model is a conversation
+operation, not a role whose name the host must recognize. `prompt` remains
+the existing quasiquoter. Ordinary `ask (text (model name) body)` retains
+its meaning, including when `name` happens to spell `default`.
+
+```haskell
+outline :: Text -> Script ()
+outline subject = do
+  draft <- send subject
+  audience <- ask (choose "Audience" ["Maintainers", "Users"])
+  detail <- ask (longForm "What needs more explanation?")
+  revise <- ask (yesNo ("Revise this draft?\n" <> draft))
+  when revise $ do
+    _ <- send ("Revise for " <> audience <> ": " <> detail)
+    pure ()
+```
+
+`send` submits the supplied text without the engine’s answer instructions,
+retry nudge or a hidden correlation tag. It returns the final assistant text
+from that submission. An input consumed without a reply stops this operation
+with a distinct diagnostic. The first reply is available to Haskell and
+already in the conversation, so the second prompt need not quote it.
+`choose` and `chooseMany` associate choices with values by position, not by
+parsing labels. Invalid selections fail rather than inventing a value.
+Cancellation stops the interaction and is not a negative vote. The forms
+are fresh exchanges, not entries in `Asks`. `embed` brings a whole ordinary
+workflow, including grouped questions, into a script.
+
+`SessionT s m` is a state transformer with ordinary `get`, `put`, `modify`
+and `lift`. The library supplies live capabilities for the appropriate base
+computation. A command can inspect the active model, eligible choices,
+context usage and recent active messages, select a model and submit a turn.
+A tool handler can discover callable tools and invoke them through Pi. It
+cannot wait for a new conversation turn. The choice of base computation
+expresses this difference at the type level. A handler has no ambient `IO`.
+
+```haskell
+route :: Text -> SessionT Int Script Text
+route body = do
+  models <- availableModels
+  target <- lift (ask (choose "Use which model?" models))
+  selectModel target
+  modify (+ 1)
+  lift (send body)
+```
+
+The routing example must go beyond this interface sketch and make a choice
+from the live context. A refused selection must prevent accidental dispatch
+on the previous model. A successful selection is a real Pi session change,
+not an implicit dynamic scope or a promise to restore a stale selection.
+
+### Representation and host boundary
+
+A pure function on histories can evaluate a supplied respondent, but cannot
+by itself suspend to obtain the next reply from Pi. A second workflow
+interpreter would also have to duplicate
+`Asks`, rendering, identity and batching. Instead, represent a script by
+composition of two kinds of actions: an embedded `Workflow` and an indexed
+live operation. An interpreter supplies the two interpretations and uses
+ordinary monadic composition. The mathematical interpretation is D1 and D3.
+The engine interpretation uses the existing question interpreter and a
+single fresh request at each live boundary. Both share step allocation.
+Live operations are never grouped, memoized, silently retried or routed to
+a fresh agent. The answer table cannot cross a live boundary. Logical events
+include ordinary reuse even when no physical question is sent.
+
+| Level | How it is observed | Limit |
+| --- | --- | --- |
+| Lean | Evaluate an interaction at a respondent and prefix. | The equations are exact for the modeled observations. There are no transport types here. |
+| Pure Haskell | Interpret the same program at scripted, typed replies. | Check ordered requests, answers, stops and private state. Keep constructors that grant authority out of the authoring surface. |
+| Engine | Decode a correlated reply for the outstanding operation of this run. | JSON, process lifetime and UI details belong below the pure library. Invalid replies do not count as answers. |
+| Pi | Compare the active branch, model, tool events and visible result with the submitted operations. | A reply id and a model name do not prove the UI displayed an answer. This requires integration evidence. |
+
+The Haskell catalogue distinguishes command workflows from tool handlers.
+Only explicitly declared tool handlers become Pi tools. An operator command
+cannot lend its authority to the model. The shared host must not expose the
+rest of the catalogue as a general tool, invoke private tool implementations
+or ask a model to simulate an operator decision. A tool invocation is a
+separate finite interaction. It cannot block on its parent turn. A turn
+handle owns cancellation only for its own run. Late callbacks from a retired
+session must not touch a successor.
+
+Normal prompt expansion is enabled with truthful extension provenance. This
+is equivalence of ordinary conversation behavior, not an assertion that an
+extension is the keyboard. The installed [pi-ask-user](https://github.com/edlsh/pi-ask-user)
+marks its tool as model-only. Its events report outcomes, not requests,
+and its broker binds a question to an actual assistant tool call. It has
+no public command dialog API. Scripts therefore use Pi’s native selection
+and editor dialogs. Repeated selection implements a poll with several
+answers. The model can still use the installed extension during a turn.
+
+The mixed example combines an active conversation with isolated reviews
+and an operator decision. The goal example uses a bounded plan, action,
+review and stop loop. It requires neither a persistent goal manager nor a
+general event subscription system. State belongs to one invocation. If a
+later workflow needs recovery, Pi already provides branch-local entries.
+The examples add no ledger, visual toolkit, external RPC or plugin system.
+
+### Acceptance criteria
+
+1. Build the Lean model, inspect axiom footprints for D1 through D5 and
+   exercise a respondent that answers the same live request differently
+   twice. Leave existing theorem statements and the frozen corpus intact.
+2. Compare Lean and pure Haskell observations on matching finite scenarios:
+   an ordinary repeated question, two live exchanges, an interruption after
+   success and a private state update. Locate disagreement first in the
+   logical trace, then in request encoding, then in host execution.
+3. Check the paired engine and extension with the repository gates. Include
+   malformed or stale replies, identical prompts, denied tools, failed model
+   changes, cancellation, session replacement and isolation of old workflows.
+4. In an actual Pi session, compare ordinary typed and scripted prompts.
+   Verify the exact user text, final assistant response seen by Haskell,
+   prior conversation access and absence of duplicate reports. Exercise
+   polls, refusal, cancellation and multiline input. Check model selection
+   and permitted and blocked nested calls through the real Pi pipeline.
+5. Run the mixed review, routing and bounded goal examples. Demonstrate
+   that the operator can stop the loop and that its bound holds even if
+   review never succeeds. Compare those observations with the reference,
+   not with its display or persistence mechanisms. A scripted provider
+   tests Pi integration but cannot establish real provider behavior.
+
+These checks distinguish a failure of the equations from a failure of the
+host to realize them. Passing the latter checks on selected examples is not
+a proof of the former.
