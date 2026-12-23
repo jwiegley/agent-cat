@@ -17,6 +17,10 @@ for the next turn and run a short planning loop, respectively.
 /wf goal Identify the cause of the failing test and propose a correction.
 ```
 
+`chat` sends the initial prompt, then offers **Continue** or **Exit**. Continue
+opens a multiline editor for the next message. Exit ends the workflow without
+sending another turn. Cancelling either dialog stops the workflow.
+
 `send` submits its argument to the selected model through the current Pi
 session. Pi displays the user message and the assistant response. The script
 receives the final assistant text, without the intermediate tool calls or

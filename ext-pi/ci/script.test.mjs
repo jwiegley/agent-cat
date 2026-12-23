@@ -61,7 +61,7 @@ try {
   await until(settled);
   for (const n of [2, 3]) {
     prompt(`/wf chat ${body}`);
-    await until(finished);
+    await until(finished, [1]);
     assert.equal(text(messages.at(-2)), body);
     assert.equal(text(messages.at(-1)), `one:${n}:${body}`);
   }
@@ -73,7 +73,7 @@ try {
     prompt(`/wf chat excerpt ${path}`);
     const nested = await until((e) => e.type === "tool_execution_end" && e.toolName === "read");
     assert.ok(nested.parentToolCallId);
-    await until(finished);
+    await until(finished, [1]);
     const result = messages.at(-2);
     assert.equal(result.role, "toolResult");
     assert.equal(result.toolName, "wf_excerpt");
@@ -85,6 +85,15 @@ try {
     }
   }
   const turns = () => messages.filter((m) => m.role === "user").map(text);
+  const start = turns().length;
+  prompt("/wf chat first turn");
+  await until(finished, [0, "second line\nmore detail", 0, "third turn", 1]);
+  assert.deepEqual(turns().slice(start), ["first turn", "second line\nmore detail", "third turn"]);
+  assert.match(text(messages.at(-1)), new RegExp(`^one:${start + 3}:third turn$`));
+  const after = turns().length;
+  prompt("/wf chat cancellation test");
+  assert.match((await until(failed, [0, null])).message, /cancelled/);
+  assert.deepEqual(turns().slice(after), ["cancellation test"]);
   const before = turns().length;
   prompt("/wf route no change");
   await until(finished, [1]);
@@ -122,7 +131,7 @@ try {
   send({ type: "abort" });
   assert.match((await until(failed)).message, /aborted|without an assistant reply/i);
   prompt("/wf chat recovered");
-  await until(finished);
+  await until(finished, [1]);
   assert.match(text(messages.at(-1)), /:recovered$/);
 
   // Replace the session with a native question outstanding. A late approval
@@ -135,7 +144,7 @@ try {
   }]);
   send({ type: "extension_ui_response", id: stale.id, value: stale.options[0] });
   prompt("/wf chat replacement");
-  await until(finished);
+  await until(finished, [1]);
   assert.match(text(messages.at(-1)), /:1:replacement$/);
   assert.ok(!turns().includes("obsolete"));
   console.log("Pi: transcript, dialogs, routing, checked tools, isolated reviews, goal bounds, failure, abort and replacement passed.");

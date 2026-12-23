@@ -2,11 +2,24 @@
 {-# LANGUAGE QuasiQuotes #-}
 
 -- | Scripts that combine the current conversation with independent reviews.
-module Conversation (workshop, route, goal) where
+module Conversation (chat, workshop, route, goal) where
 
 import Agentic
 import Control.Monad (void)
 import qualified Data.Text as T
+
+-- | Keep sending operator-written prompts in the current conversation.
+chat :: Text -> Script ()
+chat request = do
+  void (send request)
+  next
+  where
+    next = do
+      decision <- ask (choose "Continue the conversation?" ["Continue", "Exit"])
+      when (decision == "Continue") $ do
+        followUp <- ask (longForm "Next message")
+        void (send followUp)
+        next
 
 workshop :: Text -> Script ()
 workshop request = do

@@ -3,11 +3,10 @@
 -- | The workflows that the engine can run.
 module Catalogue (Entry (..), catalogue, ToolEntry (..), tools) where
 
-import Agentic (Fields, Script, Text, ToolScript, Workflow, send, textField)
-import Control.Monad (void)
+import Agentic (Fields, Script, Text, ToolScript, Workflow, textField)
 import Agentic.Routing (Panel)
 import Consult (consult)
-import Conversation (goal, route, workshop)
+import Conversation (chat, goal, route, workshop)
 import Excerpt (excerpt)
 import Harden (harden)
 import Hello (hello)
@@ -54,7 +53,7 @@ tools = [ToolEntry "wf_excerpt" "Read the first five lines of a file through Pi.
 
 catalogue :: [Entry]
 catalogue =
-  [ ScriptEntry "chat" "Submit a prompt to this conversation." "prompt" (void . send),
+  [ ScriptEntry "chat" "Have a multi-turn conversation." "prompt" chat,
     ScriptEntry "workshop" "Review a live reply independently and revise it." "request" workshop,
     ScriptEntry "route" "Propose a scoped model based on the conversation." "request" route,
     ScriptEntry "goal" "Plan, review and authorize up to three actions." "objective" goal,

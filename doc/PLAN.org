@@ -30074,6 +30074,24 @@ HIGH (validated, machine-checked): at Cost with mA=d=fin 0, mB=fin 3, all of fin
 :ORIGINAL_SIZE: 0
 :END:
 
+* DONE [#C] Make chat a visible multi-turn workflow
+:PROPERTIES:
+:OBR_SCHEMA_VERSION: 17
+:ID:       acat-zt06
+:LABELS:   []
+:ISSUE_TYPE: task
+:CREATED:  [2026-12-23 Wed 13:30]
+:MODIFIED: [2026-12-23 Wed 13:31]
+:CREATED_BY: johnw
+:FINISHED: [2026-12-23 Wed 13:31]
+:CLOSE_REASON: Added chat conversation loop with explicit exit and multiline follow-ups. Paired build, real Pi RPC multi-turn and cancellation, Haskell, extension and translation checks passed.
+:SOURCE_REPO: feature-agent-dsl
+:SOURCE_REPO_PATH: /Users/johnw/src/agent-cat/.worktrees/feature-agent-dsl
+:ORIGINAL_SIZE: 0
+:END:
+
+Replace the one-shot chat entry with an interactive conversation loop and test it through Pi.
+
 * DONE [#C] Trim agent-cat to Pi workflow authoring and Lean semantics
 :PROPERTIES:
 :OBR_SCHEMA_VERSION: 17
